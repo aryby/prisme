@@ -35,6 +35,12 @@ The PHP runtime must also allow uploads larger than 10 MB for slider images. Set
 
 Administrators can upload and email a PDF certificate from a paper's edit page, customizing the email subject and message for each send. Authors can download certificates attached to their submissions from the author dashboard.
 
+## Email open tracking
+
+Recipients can opt in to first-party email open tracking from their dashboard profile. Tracking pixels are only added to HTML emails sent to one verified recipient who has opted in; the `log` and `array` mailers are excluded. Open records are visible to admins at `/admin/mail-open-trackings` and are pruned after 30 days when Laravel's scheduler is running. Set `APP_URL` to the public HTTPS address of the app for pixel URLs to work. Email clients may block or preload images, so open counts are approximate and tracking pixels may affect deliverability.
+
+Resending from `/admin/mails` requires choosing a user account and sends only to that user's current email address. Resends are queued, so a queue worker must be running.
+
 ## Learning Laravel
 
 Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.

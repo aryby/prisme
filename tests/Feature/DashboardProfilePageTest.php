@@ -27,6 +27,7 @@ class DashboardProfilePageTest extends TestCase
                 ->assertSee('name')
                 ->assertSee('email')
                 ->assertSee('password')
+                ->assertSee('Allow email open tracking')
                 ->assertSee('Submit')
                 ->assertDontSee('Save changes');
         }

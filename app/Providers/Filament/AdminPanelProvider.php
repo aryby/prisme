@@ -3,6 +3,7 @@
 namespace App\Providers\Filament;
 
 use App\Filament\Pages\EditProfile;
+use Backstage\Mails\MailsPlugin;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -29,6 +30,10 @@ class AdminPanelProvider extends PanelProvider
             ->id('admin')
             ->path('admin')
             ->login()
+            ->plugin(
+                MailsPlugin::make()
+                    ->canManageMails(fn (): bool => auth()->user()?->isAdmin() ?? false),
+            )
             ->profile(EditProfile::class)
             ->brandName('Siprisme Admin')
             ->homeUrl('/')
