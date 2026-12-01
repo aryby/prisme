@@ -183,45 +183,6 @@ class PaperResource extends Resource
 
                     ->label('Author')
                     ->sortable(),
-                Tables\Columns\IconColumn::make('author_email_action')
-                    ->label('email')
-                    ->state(fn (Paper $record): bool => filled($record->author?->email))
-                    ->icon('heroicon-o-envelope')
-                    ->color('info')
-                    ->size('sm')
-                    ->tooltip('Email author')
-                    ->action(
-                        Action::make('emailAuthorFromTable')
-                            ->label('Send email')
-                            ->modalHeading(fn (Paper $record): string => 'Email '.$record->author?->name)
-                            ->schema([
-                                Forms\Components\TextInput::make('subject')
-                                    ->required()
-                                    ->maxLength(255),
-                                Forms\Components\Textarea::make('message')
-                                    ->required()
-                                    ->rows(8)
-                                    ->maxLength(10000),
-                            ])
-                            ->action(function (Paper $record, array $data): void {
-                                self::sendEmailToAuthor(
-                                    $record->author,
-                                    $data['subject'],
-                                    $data['message'],
-                                );
-
-                                Notification::make()
-                                    ->title('Email sent to '.$record->author->email)
-                                    ->success()
-                                    ->send();
-                            })
-                            ->visible(fn (?Paper $record): bool => $record !== null
-                                && auth()->user()?->isAdmin()
-                                && filled($record->author?->email)),
-                    )
-                    ->visible(fn (?Paper $record): bool => $record !== null
-                        && auth()->user()?->isAdmin()
-                        && filled($record->author?->email)),
                 Tables\Columns\TextColumn::make('track')
                     ->sortable(),
                 Tables\Columns\TextColumn::make('reviewer_decision')
@@ -284,6 +245,36 @@ class PaperResource extends Resource
                     ->visible(fn (): bool => auth()->user()?->isAdmin() ?? false),
             ])
             ->actions([
+                Action::make('emailAuthorFromTable')
+                    ->label('Email author')
+                    ->icon('heroicon-o-envelope')
+                    ->hiddenLabel()
+                    ->tooltip('Email author')
+                    ->color('info')
+                    ->modalHeading(fn (Paper $record): string => 'Email '.$record->author?->name)
+                    ->schema([
+                        Forms\Components\TextInput::make('subject')
+                            ->required()
+                            ->maxLength(255),
+                        Forms\Components\Textarea::make('message')
+                            ->required()
+                            ->rows(8)
+                            ->maxLength(10000),
+                    ])
+                    ->action(function (Paper $record, array $data): void {
+                        self::sendEmailToAuthor(
+                            $record->author,
+                            $data['subject'],
+                            $data['message'],
+                        );
+
+                        Notification::make()
+                            ->title('Email sent to '.$record->author->email)
+                            ->success()
+                            ->send();
+                    })
+                    ->visible(fn (Paper $record): bool => auth()->user()?->isAdmin()
+                        && filled($record->author?->email)),
                 EditAction::make()
                     ->visible(fn (Paper $record): bool => ! auth()->user()?->isReviewer()
                         && (auth()->user()?->isAdmin()

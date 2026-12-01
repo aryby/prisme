@@ -16,7 +16,7 @@ class PaperAuthorEmailTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_admin_can_email_an_author_from_the_table_action_icon(): void
+    public function test_admin_can_open_the_author_email_modal_and_send_email(): void
     {
         Mail::fake();
 
@@ -27,10 +27,14 @@ class PaperAuthorEmailTest extends TestCase
         Livewire::actingAs($admin)
             ->test(ListPapers::class)
             ->assertTableActionVisible('emailAuthorFromTable', $paper)
-            ->callTableAction('emailAuthorFromTable', $paper, [
+            ->mountTableAction('emailAuthorFromTable', $paper)
+            ->assertFormFieldExists('subject')
+            ->assertFormFieldExists('message')
+            ->fillForm([
                 'subject' => 'Paper update',
                 'message' => 'There is an update about your paper.',
             ])
+            ->callMountedTableAction()
             ->assertHasNoActionErrors();
 
         Mail::assertSent(AdminUserMessage::class, fn (AdminUserMessage $mail): bool => $mail->hasTo($author->email)
