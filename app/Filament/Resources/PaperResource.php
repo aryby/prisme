@@ -14,14 +14,13 @@ use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
-use Filament\Actions\ExportAction;
-use Filament\Actions\Exports\Enums\ExportFormat;
 use Filament\Forms;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Tables;
+use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -29,6 +28,8 @@ use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\HtmlString;
+use Livewire\Component;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class PaperResource extends Resource
 {
@@ -265,14 +266,21 @@ class PaperResource extends Resource
                     ->options(fn () => Paper::query()->distinct()->pluck('track', 'track')->toArray()),
             ])
             ->headerActions([
-                ExportAction::make('exportPapers')
-                    ->label('Export to Excel')
+                Action::make('exportPapers')
+                    ->label('Download Excel')
                     ->icon('heroicon-o-arrow-down-tray')
                     ->color('success')
-                    ->exporter(PaperExporter::class)
-                    ->formats([ExportFormat::Xlsx])
-                    ->fileName(fn (): string => 'papers-'.now()->format('Y-m-d'))
-                    ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['author', 'reviews']))
+                    ->action(function (Component $livewire): BinaryFileResponse {
+                        abort_unless(auth()->user()?->isAdmin(), 403);
+
+                        if (! $livewire instanceof HasTable) {
+                            throw new \LogicException('The paper export action must be used on a table.');
+                        }
+
+                        return PaperExporter::download(
+                            $livewire->getTableQueryForExport()->with(['author', 'reviews']),
+                        );
+                    })
                     ->visible(fn (): bool => auth()->user()?->isAdmin() ?? false),
             ])
             ->actions([
