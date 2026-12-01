@@ -5,20 +5,27 @@ namespace App\Filament\Resources;
 use App\Filament\Resources\PaperResource\Pages\CreatePaper;
 use App\Filament\Resources\PaperResource\Pages\EditPaper;
 use App\Filament\Resources\PaperResource\Pages\ListPapers;
+use App\Mail\AdminUserMessage;
 use App\Models\Paper;
 use App\Models\User;
+use App\Models\UserEmailMessage;
 use Filament\Actions\Action;
+use Filament\Actions\BulkAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Forms;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\HtmlString;
 
 class PaperResource extends Resource
 {
@@ -120,12 +127,24 @@ class PaperResource extends Resource
                             ->columns(1),
                     ])
                     ->visible(fn (): bool => auth()->user()?->isAdmin() ?? false),
+                Section::make('Sent email history')
+                    ->schema([
+                        Forms\Components\Placeholder::make('sent_email_history')
+                            ->hiddenLabel()
+                            ->content(fn (?Paper $record): HtmlString => new HtmlString(
+                                view('filament.resources.users.email-history', [
+                                    'messages' => $record?->author?->sentMessages ?? collect(),
+                                ])->render(),
+                            ))
+                            ->columnSpanFull(),
+                    ])
+                    ->visible(fn (): bool => auth()->user()?->isAdmin() ?? false),
             ]);
     }
 
     public static function getEloquentQuery(): Builder
     {
-        $query = parent::getEloquentQuery();
+        $query = parent::getEloquentQuery()->with('reviews');
 
         if (auth()->check() && auth()->user()->isAuthor() && ! auth()->user()->isAdmin()) {
             $query->where('author_id', auth()->id());
@@ -151,45 +170,64 @@ class PaperResource extends Resource
                     ->searchable()
                     ->sortable()
                     ->limit(40),
-                Tables\Columns\TextColumn::make('author.name')
-                    ->description(fn (Paper $record): string => $record->author?->email ?? '')
-                    ->label('Author')
-                    ->sortable(),
+                Tables\Columns\Layout\Stack::make([
+                    Tables\Columns\TextColumn::make('author.name')
+                        ->description(fn (Paper $record): string => $record->author?->email ?? '')
+                        ->label('Author')
+                        ->sortable(),
+                    Tables\Columns\IconColumn::make('author_email_action')
+                        ->state(fn (Paper $record): bool => filled($record->author?->email))
+                        ->icon('heroicon-o-envelope')
+                        ->color('info')
+                        ->size('sm')
+                        ->tooltip('Email author')
+                        ->action(
+                            Action::make('emailAuthorFromTable')
+                                ->label('Send email')
+                                ->modalHeading(fn (Paper $record): string => 'Email '.$record->author?->name)
+                                ->schema([
+                                    Forms\Components\TextInput::make('subject')
+                                        ->required()
+                                        ->maxLength(255),
+                                    Forms\Components\Textarea::make('message')
+                                        ->required()
+                                        ->rows(8)
+                                        ->maxLength(10000),
+                                ])
+                                ->action(function (Paper $record, array $data): void {
+                                    self::sendEmailToAuthor(
+                                        $record->author,
+                                        $data['subject'],
+                                        $data['message'],
+                                    );
+
+                                    Notification::make()
+                                        ->title('Email sent to '.$record->author->email)
+                                        ->success()
+                                        ->send();
+                                })
+                                ->visible(fn (?Paper $record): bool => $record !== null
+                                    && auth()->user()?->isAdmin()
+                                    && filled($record->author?->email)),
+                        )
+                        ->visible(fn (?Paper $record): bool => $record !== null
+                            && auth()->user()?->isAdmin()
+                            && filled($record->author?->email)),
+                ])->space(1),
                 Tables\Columns\TextColumn::make('track')
                     ->sortable(),
-                // adding reviewer decision status column (reletionship with reviews table)
                 Tables\Columns\TextColumn::make('reviewer_decision')
                     ->label('Reviewer Decision')
-                    ->getStateUsing(function (Paper $record) {
-                        $reviews = $record->reviews;
-                        if ($reviews->isEmpty()) {
-                            return 'No reviews';
-                        }
-
-                        $decisions = $reviews->pluck('decision')->filter();
-                        if ($decisions->isEmpty()) {
-                            return 'No decisions';
-                        }
-
-                        if ($decisions->contains('rejected')) {
-                            return 'Rejected';
-                        }
-
-                        if ($decisions->contains('accepted')) {
-                            return 'Accepted';
-                        }
-
-                        return 'Under review';
-                    })
+                    ->getStateUsing(fn (Paper $record): string => $record->reviewerDecision())
                     ->badge()
                     ->color(fn (string $state): string => match ($state) {
-                        'Accepted' => 'success',
-                        'Rejected' => 'danger',
-                        'Under review' => 'warning',
+                        'Recommend acceptance' => 'success',
+                        'Recommend rejection' => 'danger',
+                        'Revision required', 'Mixed decisions' => 'warning',
+                        'In progress', 'Pending' => 'info',
                         default => 'gray',
-                    })
-                    ->sortable(),
-                     
+                    }),
+
 
 
                 Tables\Columns\TextColumn::make('status')
@@ -201,6 +239,7 @@ class PaperResource extends Resource
                         'submitted' => 'info',
                         default => 'gray',
                     })
+                    ->sortable()
                     ->formatStateUsing(fn (string $state): string => ucfirst(str_replace('_', ' ', $state))),
                 Tables\Columns\TextColumn::make('submitted_at')
                     ->label('Submitted')
@@ -250,9 +289,57 @@ class PaperResource extends Resource
                         && $record->author_id === auth()->id()),
             ])
             ->bulkActions([
+                BulkAction::make('emailAuthors')
+                    ->label('Email authors')
+                    ->icon('heroicon-o-envelope')
+                    ->color('info')
+                    ->modalHeading('Email selected authors')
+                    ->modalDescription('The email is sent separately to each unique author represented by the selected papers.')
+                    ->schema([
+                        Forms\Components\TextInput::make('subject')
+                            ->required()
+                            ->maxLength(255),
+                        Forms\Components\Textarea::make('message')
+                            ->required()
+                            ->rows(8)
+                            ->maxLength(10000),
+                    ])
+                    ->action(function (EloquentCollection $records, array $data): void {
+                        $authors = $records
+                            ->loadMissing('author')
+                            ->pluck('author')
+                            ->filter(fn (?User $author): bool => $author !== null && filled($author->email))
+                            ->unique('id');
+
+                        foreach ($authors as $author) {
+                            self::sendEmailToAuthor($author, $data['subject'], $data['message']);
+                        }
+
+                        Notification::make()
+                            ->title('Email sent to '.$authors->count().' author'.($authors->count() === 1 ? '' : 's'))
+                            ->success()
+                            ->send();
+                    })
+                    ->visible(fn (): bool => auth()->user()?->isAdmin() ?? false),
                 DeleteBulkAction::make()
                     ->visible(fn (): bool => auth()->check() && auth()->user()?->isAdmin()),
             ]);
+    }
+
+    private static function sendEmailToAuthor(User $author, string $subject, string $message): void
+    {
+        Mail::to($author->email)->send(
+            new AdminUserMessage($author, $subject, $message),
+        );
+
+        UserEmailMessage::create([
+            'user_id' => $author->id,
+            'sent_by' => auth()->id(),
+            'recipient_email' => $author->email,
+            'subject' => $subject,
+            'body' => $message,
+            'sent_at' => now(),
+        ]);
     }
 
     public static function getPages(): array

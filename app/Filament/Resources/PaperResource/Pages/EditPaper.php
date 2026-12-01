@@ -3,7 +3,9 @@
 namespace App\Filament\Resources\PaperResource\Pages;
 
 use App\Filament\Resources\PaperResource;
+use App\Mail\AdminUserMessage;
 use App\Mail\PaperCertificate;
+use App\Models\UserEmailMessage;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Forms;
@@ -20,6 +22,43 @@ class EditPaper extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('sendEmail')
+                ->label('Send email')
+                ->icon('heroicon-o-envelope')
+                ->color('info')
+                ->modalHeading(fn (): string => 'Email '.$this->record->author?->name)
+                ->schema([
+                    Forms\Components\TextInput::make('subject')
+                        ->required()
+                        ->maxLength(255),
+                    Forms\Components\Textarea::make('message')
+                        ->required()
+                        ->rows(8)
+                        ->maxLength(10000),
+                ])
+                ->action(function (array $data): void {
+                    $recipientEmail = $this->record->author->email;
+
+                    Mail::to($recipientEmail)->send(
+                        new AdminUserMessage($this->record->author, $data['subject'], $data['message']),
+                    );
+
+                    UserEmailMessage::create([
+                        'user_id' => $this->record->author_id,
+                        'sent_by' => auth()->id(),
+                        'recipient_email' => $recipientEmail,
+                        'subject' => $data['subject'],
+                        'body' => $data['message'],
+                        'sent_at' => now(),
+                    ]);
+
+                    Notification::make()
+                        ->title('Email sent to '.$recipientEmail)
+                        ->success()
+                        ->send();
+                })
+                ->visible(fn (): bool => auth()->user()?->isAdmin()
+                    && filled($this->record->author)),
             Action::make('sendCertificate')
                 ->label('Send certificate')
                 ->icon('heroicon-o-envelope')

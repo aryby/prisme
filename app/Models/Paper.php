@@ -46,4 +46,39 @@ class Paper extends Model
     {
         return $this->hasMany(Review::class);
     }
+
+    public function reviewerDecision(): string
+    {
+        $reviews = $this->reviews;
+
+        if ($reviews->isEmpty()) {
+            return 'No reviewers';
+        }
+
+        $statuses = $reviews
+            ->pluck('status')
+            ->filter()
+            ->unique()
+            ->values();
+
+        if ($statuses->isEmpty() || $statuses->every(fn (string $status): bool => $status === 'pending')) {
+            return 'Pending';
+        }
+
+        if ($statuses->count() === 1) {
+            return match ($statuses->first()) {
+                'accepted' => 'Recommend acceptance',
+                'rejected' => 'Recommend rejection',
+                'revision_required' => 'Revision required',
+                'pending' => 'In progress',
+                default => 'In progress',
+            };
+        }
+
+        if ($statuses->contains('pending')) {
+            return 'In progress';
+        }
+
+        return 'Mixed decisions';
+    }
 }

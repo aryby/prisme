@@ -1,0 +1,103 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Filament\Resources\PaperResource\Pages\ListPapers;
+use App\Mail\AdminUserMessage;
+use App\Models\Paper;
+use App\Models\User;
+use App\Models\UserEmailMessage;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+class PaperAuthorEmailTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_admin_can_email_an_author_from_the_author_column_icon(): void
+    {
+        Mail::fake();
+
+        $admin = User::factory()->create(['role' => 'admin']);
+        $author = User::factory()->create(['role' => 'author']);
+        $paper = $this->createPaper($author);
+
+        Livewire::actingAs($admin)
+            ->test(ListPapers::class)
+            ->assertTableActionVisible('emailAuthorFromTable', $paper)
+            ->callTableAction('emailAuthorFromTable', $paper, [
+                'subject' => 'Paper update',
+                'message' => 'There is an update about your paper.',
+            ])
+            ->assertHasNoActionErrors();
+
+        Mail::assertSent(AdminUserMessage::class, fn (AdminUserMessage $mail): bool => $mail->hasTo($author->email)
+            && $mail->messageSubject === 'Paper update'
+            && $mail->messageBody === 'There is an update about your paper.');
+
+        $this->assertDatabaseHas('user_email_messages', [
+            'user_id' => $author->id,
+            'sent_by' => $admin->id,
+            'recipient_email' => $author->email,
+            'subject' => 'Paper update',
+            'body' => 'There is an update about your paper.',
+        ]);
+    }
+
+    public function test_bulk_email_sends_once_per_unique_selected_author_and_saves_each_history(): void
+    {
+        Mail::fake();
+
+        $admin = User::factory()->create(['role' => 'admin']);
+        $firstAuthor = User::factory()->create(['role' => 'author']);
+        $secondAuthor = User::factory()->create(['role' => 'author']);
+        $papers = [
+            $this->createPaper($firstAuthor),
+            $this->createPaper($firstAuthor, 'Second paper'),
+            $this->createPaper($secondAuthor, 'Third paper'),
+        ];
+
+        Livewire::actingAs($admin)
+            ->test(ListPapers::class)
+            ->callTableBulkAction('emailAuthors', $papers, [
+                'subject' => 'Bulk update',
+                'message' => 'An update for selected authors.',
+            ])
+            ->assertHasNoActionErrors();
+
+        Mail::assertSent(AdminUserMessage::class, 2);
+        Mail::assertSent(AdminUserMessage::class, fn (AdminUserMessage $mail): bool => $mail->hasTo($firstAuthor->email));
+        Mail::assertSent(AdminUserMessage::class, fn (AdminUserMessage $mail): bool => $mail->hasTo($secondAuthor->email));
+
+        $this->assertSame(2, UserEmailMessage::query()->where('sent_by', $admin->id)->count());
+        $this->assertDatabaseHas('user_email_messages', [
+            'user_id' => $firstAuthor->id,
+            'sent_by' => $admin->id,
+            'recipient_email' => $firstAuthor->email,
+            'subject' => 'Bulk update',
+            'body' => 'An update for selected authors.',
+        ]);
+        $this->assertDatabaseHas('user_email_messages', [
+            'user_id' => $secondAuthor->id,
+            'sent_by' => $admin->id,
+            'recipient_email' => $secondAuthor->email,
+            'subject' => 'Bulk update',
+            'body' => 'An update for selected authors.',
+        ]);
+    }
+
+    private function createPaper(User $author, string $title = 'Email test paper'): Paper
+    {
+        return Paper::create([
+            'author_id' => $author->id,
+            'title' => $title,
+            'abstract' => 'Test abstract.',
+            'keywords' => 'email, test',
+            'track' => 'AI',
+            'submission_option' => 'full_submission',
+            'status' => 'under_review',
+        ]);
+    }
+}
