@@ -10,6 +10,7 @@ use App\Models\User;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Forms;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
@@ -151,10 +152,46 @@ class PaperResource extends Resource
                     ->sortable()
                     ->limit(40),
                 Tables\Columns\TextColumn::make('author.name')
+                    ->description(fn (Paper $record): string => $record->author?->email ?? '')
                     ->label('Author')
                     ->sortable(),
                 Tables\Columns\TextColumn::make('track')
                     ->sortable(),
+                // adding reviewer decision status column (reletionship with reviews table)
+                Tables\Columns\TextColumn::make('reviewer_decision')
+                    ->label('Reviewer Decision')
+                    ->getStateUsing(function (Paper $record) {
+                        $reviews = $record->reviews;
+                        if ($reviews->isEmpty()) {
+                            return 'No reviews';
+                        }
+
+                        $decisions = $reviews->pluck('decision')->filter();
+                        if ($decisions->isEmpty()) {
+                            return 'No decisions';
+                        }
+
+                        if ($decisions->contains('rejected')) {
+                            return 'Rejected';
+                        }
+
+                        if ($decisions->contains('accepted')) {
+                            return 'Accepted';
+                        }
+
+                        return 'Under review';
+                    })
+                    ->badge()
+                    ->color(fn (string $state): string => match ($state) {
+                        'Accepted' => 'success',
+                        'Rejected' => 'danger',
+                        'Under review' => 'warning',
+                        default => 'gray',
+                    })
+                    ->sortable(),
+                     
+
+
                 Tables\Columns\TextColumn::make('status')
                     ->badge()
                     ->color(fn (string $state): string => match ($state) {
@@ -170,14 +207,14 @@ class PaperResource extends Resource
                     ->dateTime(),
             ])
             ->filters([
-                Tables\Filters\SelectFilter::make('status')
+                SelectFilter::make('status')
                     ->options([
                         'submitted' => 'Submitted',
                         'under_review' => 'Under review',
                         'accepted' => 'Accepted',
                         'rejected' => 'Rejected',
                     ]),
-                Tables\Filters\SelectFilter::make('track')
+                SelectFilter::make('track')
                     ->options(fn () => Paper::query()->distinct()->pluck('track', 'track')->toArray()),
             ])
             ->actions([
