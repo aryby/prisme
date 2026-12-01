@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Exports\PaperExporter;
 use App\Filament\Resources\PaperResource\Pages\CreatePaper;
 use App\Filament\Resources\PaperResource\Pages\EditPaper;
 use App\Filament\Resources\PaperResource\Pages\ListPapers;
@@ -13,13 +14,15 @@ use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
-use Filament\Tables\Filters\SelectFilter;
+use Filament\Actions\ExportAction;
+use Filament\Actions\Exports\Enums\ExportFormat;
 use Filament\Forms;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Tables;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -170,50 +173,54 @@ class PaperResource extends Resource
                     ->searchable()
                     ->sortable()
                     ->limit(40),
-                Tables\Columns\Layout\Stack::make([
-                    Tables\Columns\TextColumn::make('author.name')
-                        ->description(fn (Paper $record): string => $record->author?->email ?? '')
-                        ->label('Author')
-                        ->sortable(),
-                    Tables\Columns\IconColumn::make('author_email_action')
-                        ->state(fn (Paper $record): bool => filled($record->author?->email))
-                        ->icon('heroicon-o-envelope')
-                        ->color('info')
-                        ->size('sm')
-                        ->tooltip('Email author')
-                        ->action(
-                            Action::make('emailAuthorFromTable')
-                                ->label('Send email')
-                                ->modalHeading(fn (Paper $record): string => 'Email '.$record->author?->name)
-                                ->schema([
-                                    Forms\Components\TextInput::make('subject')
-                                        ->required()
-                                        ->maxLength(255),
-                                    Forms\Components\Textarea::make('message')
-                                        ->required()
-                                        ->rows(8)
-                                        ->maxLength(10000),
-                                ])
-                                ->action(function (Paper $record, array $data): void {
-                                    self::sendEmailToAuthor(
-                                        $record->author,
-                                        $data['subject'],
-                                        $data['message'],
-                                    );
 
-                                    Notification::make()
-                                        ->title('Email sent to '.$record->author->email)
-                                        ->success()
-                                        ->send();
-                                })
-                                ->visible(fn (?Paper $record): bool => $record !== null
-                                    && auth()->user()?->isAdmin()
-                                    && filled($record->author?->email)),
+                Tables\Columns\TextColumn::make('author.name')
+                    ->description(
+                        fn (Paper $record): string => $record->author?->email ?? ''
                         )
-                        ->visible(fn (?Paper $record): bool => $record !== null
-                            && auth()->user()?->isAdmin()
-                            && filled($record->author?->email)),
-                ])->space(1),
+                    // send email to author from table action is only visible if the author has an email address, so we can safely assume that if the author name is displayed, the email address is also present
+
+                    ->label('Author')
+                    ->sortable(),
+                Tables\Columns\IconColumn::make('author_email_action')
+                    ->label('email')
+                    ->state(fn (Paper $record): bool => filled($record->author?->email))
+                    ->icon('heroicon-o-envelope')
+                    ->color('info')
+                    ->size('sm')
+                    ->tooltip('Email author')
+                    ->action(
+                        Action::make('emailAuthorFromTable')
+                            ->label('Send email')
+                            ->modalHeading(fn (Paper $record): string => 'Email '.$record->author?->name)
+                            ->schema([
+                                Forms\Components\TextInput::make('subject')
+                                    ->required()
+                                    ->maxLength(255),
+                                Forms\Components\Textarea::make('message')
+                                    ->required()
+                                    ->rows(8)
+                                    ->maxLength(10000),
+                            ])
+                            ->action(function (Paper $record, array $data): void {
+                                self::sendEmailToAuthor(
+                                    $record->author,
+                                    $data['subject'],
+                                    $data['message'],
+                                );
+
+                                Notification::make()
+                                    ->title('Email sent to '.$record->author->email)
+                                    ->success()
+                                    ->send();
+                            })
+                            ->visible(fn (?Paper $record): bool => $record !== null
+                                && auth()->user()?->isAdmin()
+                                && filled($record->author?->email)),
+                    )
+                    ->visible(fn (?Paper $record): bool => $record !== null
+                        && auth()->user()?->isAdmin()
+                        && filled($record->author?->email)),
                 Tables\Columns\TextColumn::make('track')
                     ->sortable(),
                 Tables\Columns\TextColumn::make('reviewer_decision')
@@ -226,7 +233,8 @@ class PaperResource extends Resource
                         'Revision required', 'Mixed decisions' => 'warning',
                         'In progress', 'Pending' => 'info',
                         default => 'gray',
-                    }),
+                    })
+                    ->sortable(),
 
 
 
@@ -255,6 +263,17 @@ class PaperResource extends Resource
                     ]),
                 SelectFilter::make('track')
                     ->options(fn () => Paper::query()->distinct()->pluck('track', 'track')->toArray()),
+            ])
+            ->headerActions([
+                ExportAction::make('exportPapers')
+                    ->label('Export to Excel')
+                    ->icon('heroicon-o-arrow-down-tray')
+                    ->color('success')
+                    ->exporter(PaperExporter::class)
+                    ->formats([ExportFormat::Xlsx])
+                    ->fileName(fn (): string => 'papers-'.now()->format('Y-m-d'))
+                    ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['author', 'reviews']))
+                    ->visible(fn (): bool => auth()->user()?->isAdmin() ?? false),
             ])
             ->actions([
                 EditAction::make()

@@ -16,7 +16,7 @@ class PaperAuthorEmailTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_admin_can_email_an_author_from_the_author_column_icon(): void
+    public function test_admin_can_email_an_author_from_the_table_action_icon(): void
     {
         Mail::fake();
 
