@@ -49,12 +49,12 @@ class AdminPanelProvider extends PanelProvider
                 Dashboard::class,
             ])
             ->navigationGroups([
-                NavigationGroup::make('Overview'),
                 NavigationGroup::make('Symposium Management'),
+                NavigationGroup::make('Emails'),
                 NavigationGroup::make('Website Content'),
+                NavigationGroup::make('Overview'),
                 NavigationGroup::make('System Management'),
                 NavigationGroup::make('User Management'),
-                NavigationGroup::make('Under Review Papers'),
             ])
             ->widgets([
                 // AccountWidget::class,

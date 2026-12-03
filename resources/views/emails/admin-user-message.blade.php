@@ -2,5 +2,4 @@
 
 <div>{!! nl2br(e($messageBody)) !!}</div>
 
-<p>Best regards,<br>
-Siprisme Conference Team</p>
+<p>{!! nl2br(e(\App\Models\PageContent::text('emails.admin-user-message.signature'))) !!}</p>

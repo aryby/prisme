@@ -377,6 +377,11 @@ return [
         'label' => 'Speakers — call for speakers',
         'default' => 'We are looking for distinguished speakers to share their expertise in digital economy, smart business, and data innovation. If you are interested in speaking at SIPRISME 2026, please contact us at siprisme26@siprisme.org',
     ],
+    'emails.admin-user-message.signature' => [
+        'label' => 'Email — admin message signature',
+        'default' => 'Best regards,
+Siprisme Conference Team',
+    ],
     'venue.name' => [
         'label' => 'Venue — symposium name',
         'default' => 'SIPRISME 2026',

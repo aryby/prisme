@@ -43,6 +43,7 @@ class PageContentResource extends Resource
                 'program.intro',
                 'program.schedule',
                 'program.contact',
+                'emails.admin-user-message.signature',
             ]);
     }
 

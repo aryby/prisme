@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Filament\Pages\EditAdminEmailSignature;
 use App\Filament\Resources\PaperResource\Pages\ListPapers;
 use App\Mail\AdminUserMessage;
 use App\Models\Paper;
@@ -16,6 +17,24 @@ use Tests\TestCase;
 class PaperAuthorEmailTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_admin_user_email_uses_the_admin_editable_signature(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $author = User::factory()->create(['role' => 'author']);
+        $this->assertDatabaseHas('page_contents', ['key' => 'emails.admin-user-message.signature']);
+
+        Livewire::actingAs($admin)
+            ->test(EditAdminEmailSignature::class)
+            ->fillForm(['signature' => "Kind regards,\nAlex Smith"])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $html = (new AdminUserMessage($author, 'Paper update', 'Your paper was received.'))->render();
+
+        $this->assertStringContainsString('Kind regards,<br', $html);
+        $this->assertStringContainsString('Alex Smith', $html);
+    }
 
     public function test_admin_author_emails_are_logged_as_sent(): void
     {
