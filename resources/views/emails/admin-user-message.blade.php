@@ -1,4 +1,4 @@
-<p>Hello {{ $user->name }},</p>
+<p>Dear {{ $user->name }},</p>
 
 <div>{!! nl2br(e($messageBody)) !!}</div>
 

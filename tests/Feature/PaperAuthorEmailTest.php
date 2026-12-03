@@ -7,6 +7,7 @@ use App\Mail\AdminUserMessage;
 use App\Models\Paper;
 use App\Models\User;
 use App\Models\UserEmailMessage;
+use Backstage\Mails\Laravel\Models\Mail as LoggedMail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Livewire\Livewire;
@@ -15,6 +16,24 @@ use Tests\TestCase;
 class PaperAuthorEmailTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_admin_author_emails_are_logged_as_sent(): void
+    {
+        config(['mail.default' => 'array']);
+
+        $author = User::factory()->create(['role' => 'author']);
+
+        Mail::to($author->email)->send(
+            new AdminUserMessage($author, 'Paper update', 'Your paper was received.'),
+        );
+
+        $loggedMail = LoggedMail::query()->sole();
+
+        $this->assertSame('Sent', $loggedMail->status);
+        $this->assertNotNull($loggedMail->sent_at);
+        $this->assertNotEmpty($loggedMail->uuid);
+        $this->assertArrayHasKey($author->email, $loggedMail->to);
+    }
 
     public function test_admin_can_open_the_author_email_modal_and_send_email(): void
     {
