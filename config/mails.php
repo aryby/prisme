@@ -1,5 +1,6 @@
 <?php
 
+use App\Filament\Resources\LoggedMailResource;
 use Backstage\Mails\Laravel\Models\Mail;
 use Backstage\Mails\Laravel\Models\MailAttachment;
 use Backstage\Mails\Laravel\Models\MailEvent;
@@ -7,12 +8,7 @@ use Backstage\Mails\Laravel\Models\MailEvent;
 return [
 
     'resources' => [
-        'mail' => App\Filament\Resources\LoggedMailResource::class,
-    ],
-
-    'open_tracking' => [
-        'enabled' => env('MAILS_OPEN_TRACKING_ENABLED', true),
-        'retention_days' => 30,
+        'mail' => LoggedMailResource::class,
     ],
 
     // Eloquent model to use for sent emails

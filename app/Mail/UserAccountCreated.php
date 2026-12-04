@@ -3,9 +3,8 @@
 namespace App\Mail;
 
 use App\Models\User;
-use Illuminate\Mail\Mailable;
 
-class UserAccountCreated extends Mailable
+class UserAccountCreated extends TrackedMailable
 {
     public function __construct(
         public User $user,

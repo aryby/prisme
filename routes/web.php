@@ -11,7 +11,6 @@ use App\Http\Controllers\CallForPapersController;
 use App\Http\Controllers\CommitteeController;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\HomeController;
-use App\Http\Controllers\MailOpenPixelController;
 use App\Http\Controllers\Reviewer\PaperDownloadController;
 use App\Http\Controllers\SubmissionController;
 use App\Models\ImportantDate;
@@ -39,9 +38,6 @@ Route::get('/contact', [ContactController::class, 'index'])->name('contact');
 Route::post('/contact', [ContactController::class, 'store'])
     ->middleware('throttle:5,1')
     ->name('contact.store');
-Route::get('/mail-open/{token}', MailOpenPixelController::class)
-    ->whereUuid('token')
-    ->name('mail-open.pixel');
 Route::view('/venue', 'venue')->name('venue');
 Route::view('/program', 'program')->name('program'); // Static view for program page :::
 

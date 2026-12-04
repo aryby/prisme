@@ -3,9 +3,8 @@
 namespace App\Mail;
 
 use App\Models\Review;
-use Illuminate\Mail\Mailable;
 
-class ReviewerPaperAssigned extends Mailable
+class ReviewerPaperAssigned extends TrackedMailable
 {
     public function __construct(public Review $review) {}
 

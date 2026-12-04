@@ -3,7 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\User;
-use Illuminate\Auth\Notifications\ResetPassword;
+use App\Notifications\BackstageResetPassword;
+use Backstage\Mails\Laravel\Models\Mail as LoggedMail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
@@ -12,6 +13,40 @@ use Tests\TestCase;
 class PasswordResetTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_password_reset_notification_is_logged_as_sent_by_backstage(): void
+    {
+        config(['mail.default' => 'array']);
+
+        $user = User::factory()->create(['email' => 'author@example.com']);
+
+        $this->post(route('password.email'), ['email' => $user->email])
+            ->assertRedirect()
+            ->assertSessionHas('status', 'If an account exists for that email, we have sent a password reset link.');
+
+        $loggedMail = LoggedMail::query()->sole();
+
+        $this->assertSame('Sent', $loggedMail->status);
+        $this->assertNotNull($loggedMail->sent_at);
+        $this->assertNotEmpty($loggedMail->uuid);
+        $this->assertArrayHasKey($user->email, $loggedMail->to);
+    }
+
+    public function test_verification_email_is_logged_as_sent_by_backstage(): void
+    {
+        config(['mail.default' => 'array']);
+
+        $user = User::factory()->create(['email' => 'author@example.com']);
+
+        $user->sendEmailVerificationNotification();
+
+        $loggedMail = LoggedMail::query()->sole();
+
+        $this->assertSame('Sent', $loggedMail->status);
+        $this->assertNotNull($loggedMail->sent_at);
+        $this->assertNotEmpty($loggedMail->uuid);
+        $this->assertArrayHasKey($user->email, $loggedMail->to);
+    }
 
     public function test_user_can_request_a_reset_link_and_reset_their_password(): void
     {
@@ -32,7 +67,7 @@ class PasswordResetTest extends TestCase
             ->assertSessionHas('status', 'If an account exists for that email, we have sent a password reset link.');
 
         $token = null;
-        Notification::assertSentTo($user, ResetPassword::class, function (ResetPassword $notification) use (&$token, $user): bool {
+        Notification::assertSentTo($user, BackstageResetPassword::class, function (BackstageResetPassword $notification) use (&$token, $user): bool {
             $token = $notification->token;
 
             return $notification->toMail($user)->actionUrl === route('password.reset', [

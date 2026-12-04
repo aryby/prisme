@@ -3,10 +3,9 @@
 namespace App\Mail;
 
 use App\Models\Paper;
-use Illuminate\Mail\Mailable;
 use Illuminate\Support\Str;
 
-class PaperCertificate extends Mailable
+class PaperCertificate extends TrackedMailable
 {
     public function __construct(
         public Paper $paper,

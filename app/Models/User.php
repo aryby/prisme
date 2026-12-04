@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Mail\AccountValidation;
+use App\Notifications\BackstageResetPassword;
 use Database\Factories\UserFactory;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
@@ -29,7 +31,6 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail
         'role',
         'status',
         'is_active',
-        'email_open_tracking',
     ];
 
     /**
@@ -53,7 +54,6 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_active' => 'boolean',
-            'email_open_tracking' => 'boolean',
         ];
     }
 
@@ -96,7 +96,12 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail
 
     public function sendEmailVerificationNotification(): void
     {
-        Mail::to($this->email)->send(new \App\Mail\AccountValidation($this));
+        Mail::to($this->email)->send(new AccountValidation($this));
+    }
+
+    public function sendPasswordResetNotification($token): void
+    {
+        $this->notify(new BackstageResetPassword($token));
     }
 
     public function getEmailForVerification(): string

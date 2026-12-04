@@ -3,9 +3,8 @@
 namespace App\Mail;
 
 use App\Models\ContactMessage;
-use Illuminate\Mail\Mailable;
 
-class ContactMessageResponse extends Mailable
+class ContactMessageResponse extends TrackedMailable
 {
     public function __construct(public ContactMessage $contactMessage) {}
 

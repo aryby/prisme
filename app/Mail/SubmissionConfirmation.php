@@ -4,9 +4,8 @@ namespace App\Mail;
 
 use App\Models\Paper;
 use App\Models\User;
-use Illuminate\Mail\Mailable;
 
-class SubmissionConfirmation extends Mailable
+class SubmissionConfirmation extends TrackedMailable
 {
     public function __construct(
         public User $user,

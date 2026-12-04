@@ -5,11 +5,10 @@ namespace App\Mail;
 use App\Models\User;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
-use Illuminate\Mail\Mailable;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\URL;
 
-class AccountValidation extends Mailable implements ShouldQueue
+class AccountValidation extends TrackedMailable implements ShouldQueue
 {
     use Queueable, SerializesModels;
 
