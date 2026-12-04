@@ -63,6 +63,8 @@ class ContactMessageTest extends TestCase
         $this->assertSame('The event starts at 9:00 AM.', $message->response);
         $this->assertSame($message->response, $message->sent_response);
         $this->assertNotNull($message->responded_at);
+        $this->assertNotNull($message->read_at);
+        $this->assertSame('responded', $message->status);
 
         Mail::assertSent(ContactMessageResponse::class, function (ContactMessageResponse $mail): bool {
             return $mail->hasTo('sam@example.com')
@@ -77,6 +79,26 @@ class ContactMessageTest extends TestCase
             ->assertHasNoFormErrors();
 
         Mail::assertSent(ContactMessageResponse::class, 1);
+    }
+
+    public function test_opening_a_contact_message_marks_it_as_read(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $message = ContactMessage::create([
+            'name' => 'Sam Visitor',
+            'email' => 'sam@example.com',
+            'subject' => 'Question about the symposium',
+            'message' => 'When does the event start?',
+        ]);
+
+        $this->assertSame('unread', $message->status);
+
+        Livewire::actingAs($admin)
+            ->test(EditContactMessage::class, ['record' => $message->getRouteKey()]);
+
+        $message->refresh();
+        $this->assertNotNull($message->read_at);
+        $this->assertSame('read', $message->status);
     }
 
     public function test_non_admin_cannot_access_contact_messages_in_admin_panel(): void

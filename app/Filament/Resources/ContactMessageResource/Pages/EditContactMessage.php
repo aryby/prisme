@@ -11,6 +11,11 @@ class EditContactMessage extends EditRecord
 {
     protected static string $resource = ContactMessageResource::class;
 
+    protected function afterFill(): void
+    {
+        $this->record->markAsRead();
+    }
+
     protected function afterSave(): void
     {
         if (blank($this->record->response)
@@ -23,6 +28,7 @@ class EditContactMessage extends EditRecord
         $this->record->forceFill([
             'sent_response' => $this->record->response,
             'responded_at' => now(),
+            'read_at' => $this->record->read_at ?? now(),
         ])->save();
     }
 }

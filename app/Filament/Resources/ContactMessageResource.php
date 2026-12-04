@@ -5,14 +5,18 @@ namespace App\Filament\Resources;
 use App\Filament\Resources\ContactMessageResource\Pages\EditContactMessage;
 use App\Filament\Resources\ContactMessageResource\Pages\ListContactMessages;
 use App\Models\ContactMessage;
+use Filament\Actions\BulkAction;
+use Filament\Actions\BulkActionGroup;
 use Filament\Actions\EditAction;
 use Filament\Forms;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 
 class ContactMessageResource extends Resource
 {
@@ -23,6 +27,18 @@ class ContactMessageResource extends Resource
     protected static string|\UnitEnum|null $navigationGroup = 'Symposium Management';
 
     protected static ?int $navigationSort = 4;
+
+    public static function getNavigationBadge(): ?string
+    {
+        $count = static::getModel()::unread()->count();
+
+        return $count > 0 ? (string) $count : null;
+    }
+
+    public static function getNavigationBadgeColor(): string|array|null
+    {
+        return 'danger';
+    }
 
     public static function form(Schema $schema): Schema
     {
@@ -90,6 +106,34 @@ class ContactMessageResource extends Resource
                 Tables\Columns\TextColumn::make('subject')
                     ->searchable()
                     ->limit(50),
+                Tables\Columns\IconColumn::make('status')
+                    ->label('')
+                    ->icon(fn (string $state): string => match ($state) {
+                        'unread' => 'heroicon-o-envelope',
+                        'responded' => 'heroicon-o-envelope-open',
+                        default => 'heroicon-o-envelope-open',
+                    })
+                    ->color(fn (string $state): string => match ($state) {
+                        'unread' => 'danger',
+                        'responded' => 'success',
+                        default => 'gray',
+                    })
+                    ->tooltip(fn (ContactMessage $record): string => ucfirst($record->status)),
+                Tables\Columns\TextColumn::make('status')
+                    ->label('Status')
+                    ->badge()
+                    ->color(fn (string $state): string => match ($state) {
+                        'unread' => 'danger',
+                        'read' => 'gray',
+                        'responded' => 'success',
+                        default => 'gray',
+                    })
+                    ->formatStateUsing(fn (string $state): string => match ($state) {
+                        'unread' => 'Unread',
+                        'read' => 'Read',
+                        'responded' => 'Responded',
+                        default => ucfirst($state),
+                    }),
                 Tables\Columns\TextColumn::make('created_at')
                     ->label('Received')
                     ->dateTime()
@@ -103,6 +147,38 @@ class ContactMessageResource extends Resource
             ->actions([
                 EditAction::make()
                     ->label('View and respond'),
+            ])
+            ->filters([
+                Tables\Filters\SelectFilter::make('status')
+                    ->options([
+                        'unread' => 'Unread',
+                        'read' => 'Read',
+                        'responded' => 'Responded',
+                    ])
+                    ->query(function (Builder $query, array $data): Builder {
+                        return match ($data['value'] ?? null) {
+                            'unread' => $query->whereNull('read_at')->whereNull('responded_at'),
+                            'read' => $query->whereNotNull('read_at')->whereNull('responded_at'),
+                            'responded' => $query->whereNotNull('responded_at'),
+                            default => $query,
+                        };
+                    }),
+            ])
+            ->toolbarActions([
+                BulkActionGroup::make([
+                    BulkAction::make('markAsRead')
+                        ->label('Mark as read')
+                        ->icon('heroicon-o-envelope-open')
+                        ->action(function (Collection $records): void {
+                            $records->each(fn (ContactMessage $record) => $record->markAsRead());
+
+                            Notification::make()
+                                ->title('Selected messages marked as read')
+                                ->success()
+                                ->send();
+                        })
+                        ->deselectRecordsAfterCompletion(),
+                ]),
             ])
             ->recordUrl(fn (ContactMessage $record): string => static::getUrl('edit', ['record' => $record]));
     }
