@@ -48,7 +48,6 @@ class AuthorPaperEditPermissionsTest extends TestCase
             ->assertFormFieldIsDisabled('submitted_at')
             ->assertFormFieldIsDisabled('abstract')
             ->assertFormFieldIsDisabled('keywords')
-            ->assertActionHidden('delete')
             ->fillForm([
                 'title' => 'Updated title',
                 'affiliation' => 'Updated university',

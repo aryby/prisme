@@ -64,6 +64,73 @@ class AdminPaperAssignmentTest extends TestCase
         });
     }
 
+    public function test_admin_can_change_status_without_editing_submission_details(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+        ]);
+        $author = User::factory()->create([
+            'role' => 'author',
+            'email' => 'paper-author@example.com',
+        ]);
+        $paper = $this->createPaper($author);
+        $paper->update([
+            'affiliation' => 'Original University',
+            'country' => 'France',
+            'phone' => '123456789',
+        ]);
+
+        Livewire::actingAs($admin)
+            ->test(EditPaper::class, ['record' => $paper->getRouteKey()])
+            ->assertFormFieldIsEnabled('status')
+            ->assertFormFieldDoesNotExist('author_id')
+            ->assertFormFieldDoesNotExist('title')
+            ->assertFormFieldDoesNotExist('track')
+            ->assertFormFieldDoesNotExist('submission_option')
+            ->assertFormFieldDoesNotExist('affiliation')
+            ->assertFormFieldDoesNotExist('country')
+            ->assertFormFieldDoesNotExist('phone')
+            ->assertFormFieldDoesNotExist('abstract')
+            ->assertFormFieldDoesNotExist('keywords')
+            ->assertFormFieldDoesNotExist('paper_upload')
+            ->assertFormFieldDoesNotExist('paper_docx_upload')
+            ->assertSee('paper-author@example.com')
+            ->assertSee('Original University')
+            ->assertSee('France')
+            ->assertSee('123456789')
+            ->assertSee('Detailed research abstract.')
+            ->assertSee('research, review')
+            ->assertSee('paper.pdf')
+            ->assertSee('Save changes')
+            ->assertSee('Cancel')
+            ->fillForm([
+                'title' => 'Tampered title',
+                'abstract' => 'Tampered abstract',
+                'keywords' => 'Tampered keywords',
+                'track' => 'Tampered track',
+                'affiliation' => 'Tampered affiliation',
+                'country' => 'Tampered country',
+                'phone' => 'Tampered phone',
+                'status' => 'accepted',
+            ])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $paper->refresh();
+
+        $this->assertSame('A paper to review', $paper->title);
+        $this->assertSame('Detailed research abstract.', $paper->abstract);
+        $this->assertSame('research, review', $paper->keywords);
+        $this->assertSame('AI', $paper->track);
+        $this->assertSame('full_submission', $paper->submission_option);
+        $this->assertSame('Original University', $paper->affiliation);
+        $this->assertSame('France', $paper->country);
+        $this->assertSame('123456789', $paper->phone);
+        $this->assertSame($author->id, $paper->author_id);
+        $this->assertSame('papers/paper.pdf', $paper->file_path);
+        $this->assertSame('accepted', $paper->status);
+    }
+
     public function test_admin_can_preview_paper_pdf_but_other_roles_cannot(): void
     {
         Storage::fake('public');

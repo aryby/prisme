@@ -7,7 +7,6 @@ use App\Mail\AdminUserMessage;
 use App\Mail\PaperCertificate;
 use App\Models\UserEmailMessage;
 use Filament\Actions\Action;
-use Filament\Actions\DeleteAction;
 use Filament\Forms;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
@@ -18,6 +17,11 @@ use Illuminate\Validation\ValidationException;
 class EditPaper extends EditRecord
 {
     protected static string $resource = PaperResource::class;
+
+    protected function getFormActions(): array
+    {
+        return [];
+    }
 
     protected function getHeaderActions(): array
     {
@@ -143,13 +147,15 @@ class EditPaper extends EditRecord
                 ->visible(fn (): bool => filled($this->record->docx_file_path)
                     && (auth()->user()?->isAdmin()
                         || (auth()->user()?->isAuthor() && $this->record->author_id === auth()->id()))),
-            DeleteAction::make()
-                ->visible(fn (): bool => auth()->user()?->isAdmin() ?? false),
         ];
     }
 
     protected function mutateFormDataBeforeSave(array $data): array
     {
+        if (auth()->user()?->isAdmin()) {
+            return array_intersect_key($data, array_flip(['status']));
+        }
+
         if (auth()->user()?->isAuthor() && ! auth()->user()?->isAdmin()) {
             return array_intersect_key($data, array_flip([
                 'title',

@@ -16,6 +16,7 @@ use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Forms;
 use Filament\Notifications\Notification;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
@@ -46,23 +47,28 @@ class PaperResource extends Resource
         $disableForAuthorEdit = fn (?Paper $record): bool => $record !== null
             && auth()->user()?->isAuthor()
             && ! auth()->user()?->isAdmin();
+        $disableForAdminEdit = fn (?Paper $record): bool => $record !== null
+            && (auth()->user()?->isAdmin() ?? false);
+        $disableSubmissionDetails = fn (?Paper $record): bool => $disableForAuthorEdit($record)
+            || $disableForAdminEdit($record);
 
         return $schema
             ->components([
-                Section::make('Submission')
+                Section::make('Editorial status and reviewers')
+                    ->description('Update the paper status and manage reviewer assignments.')
+                    ->icon('heroicon-o-clipboard-document-check')
+                    ->footerActions([
+                        Action::make('save')
+                            ->label('Save changes')
+                            ->icon('heroicon-o-check')
+                            ->submit('save')
+                            ->keyBindings(['mod+s']),
+                        Action::make('cancel')
+                            ->label('Cancel')
+                            ->color('gray')
+                            ->url(fn (): string => self::getUrl('index')),
+                    ])
                     ->schema([
-                        Forms\Components\Select::make('author_id')
-                            ->relationship('author', 'name')
-                            ->searchable()
-                            ->required()
-                            ->disabled($disableForAuthorEdit),
-                        Forms\Components\TextInput::make('title')
-                            ->required()
-                            ->maxLength(255),
-                        Forms\Components\TextInput::make('track')
-                            ->required()
-                            ->maxLength(255)
-                            ->disabled($disableForAuthorEdit),
                         Forms\Components\Select::make('status')
                             ->options([
                                 'submitted' => 'Submitted',
@@ -72,58 +78,9 @@ class PaperResource extends Resource
                             ])
                             ->required()
                             ->disabled($disableForAuthorEdit),
-                        Forms\Components\Select::make('submission_option')
-                            ->options([
-                                'full_submission' => 'Full submission',
-                                'abstract_submission' => 'Abstract submission',
-                            ])
-                            ->required()
-                            ->disabled($disableForAuthorEdit),
-                        Forms\Components\TextInput::make('affiliation')
-                            ->maxLength(255),
-                        Forms\Components\TextInput::make('country')
-                            ->maxLength(255),
-                        Forms\Components\TextInput::make('phone')
-                            ->maxLength(255),
-                        Forms\Components\FileUpload::make('paper_upload')
-                            ->label('Paper PDF')
-                            ->disk('local')
-                            ->directory('papers')
-                            ->acceptedFileTypes(['application/pdf'])
-                            ->maxSize(10240)
-                            ->required(fn (?Paper $record): bool => ! filled($record?->file_path))
-                            ->helperText('PDF only, maximum 10 MB.')
-                            ->disabled($disableForAuthorEdit)
-                            ->columnSpanFull(),
-                        Forms\Components\FileUpload::make('paper_docx_upload')
-                            ->label('Paper DOCX')
-                            ->disk('local')
-                            ->directory('papers')
-                            ->acceptedFileTypes(['application/vnd.openxmlformats-officedocument.wordprocessingml.document'])
-                            ->maxSize(10240)
-                            ->helperText('Optional DOCX file, maximum 10 MB.')
-                            ->disabled($disableForAuthorEdit)
-                            ->columnSpanFull(),
-                        Forms\Components\DateTimePicker::make('submitted_at')
-                            ->disabled($disableForAuthorEdit),
-                    ])
-                    ->columns(2),
-                Section::make('Abstract and keywords')
-                    ->schema([
-                        Forms\Components\Textarea::make('abstract')
-                            ->rows(6)
-                            ->required()
-                            ->disabled($disableForAuthorEdit),
-                        Forms\Components\Textarea::make('keywords')
-                            ->rows(3)
-                            ->required()
-                            ->disabled($disableForAuthorEdit),
-                    ]),
-                Section::make('Reviewer assignments')
-                    ->schema([
                         Forms\Components\Repeater::make('reviews')
                             ->relationship()
-                            ->label('Assigned reviewers')
+                            ->label('Reviewer assignments')
                             ->schema([
                                 Forms\Components\Select::make('reviewer_id')
                                     ->label('Reviewer')
@@ -137,10 +94,170 @@ class PaperResource extends Resource
                                     ->required(),
                             ])
                             ->addActionLabel('Assign reviewer')
-                            ->columns(1),
+                            ->columns(1)
+                            ->visible(fn (): bool => auth()->user()?->isAdmin() ?? false),
+                    ]),
+                Section::make('Submission')
+                    ->description('Author and paper information.')
+                    ->icon('heroicon-o-document-text')
+                    ->schema([
+                        Forms\Components\Select::make('author_id')
+                            ->relationship('author', 'name')
+                            ->searchable()
+                            ->required()
+                            ->disabled($disableSubmissionDetails)
+                            ->visible(fn (?Paper $record): bool => ! $disableForAdminEdit($record)),
+                        Forms\Components\TextInput::make('title')
+                            ->required()
+                            ->maxLength(255)
+                            ->disabled($disableForAdminEdit)
+                            ->visible(fn (?Paper $record): bool => ! $disableForAdminEdit($record)),
+                        Forms\Components\TextInput::make('track')
+                            ->required()
+                            ->maxLength(255)
+                            ->disabled($disableSubmissionDetails)
+                            ->visible(fn (?Paper $record): bool => ! $disableForAdminEdit($record)),
+                        Forms\Components\Select::make('submission_option')
+                            ->options([
+                                'full_submission' => 'Full submission',
+                                'abstract_submission' => 'Abstract submission',
+                            ])
+                            ->required()
+                            ->disabled($disableSubmissionDetails)
+                            ->visible(fn (?Paper $record): bool => ! $disableForAdminEdit($record)),
+                        Forms\Components\TextInput::make('affiliation')
+                            ->maxLength(255)
+                            ->disabled($disableForAdminEdit)
+                            ->visible(fn (?Paper $record): bool => ! $disableForAdminEdit($record)),
+                        Forms\Components\TextInput::make('country')
+                            ->maxLength(255)
+                            ->disabled($disableForAdminEdit)
+                            ->visible(fn (?Paper $record): bool => ! $disableForAdminEdit($record)),
+                        Forms\Components\TextInput::make('phone')
+                            ->maxLength(255)
+                            ->disabled($disableForAdminEdit)
+                            ->visible(fn (?Paper $record): bool => ! $disableForAdminEdit($record)),
+                        Forms\Components\DateTimePicker::make('submitted_at')
+                            ->disabled($disableSubmissionDetails)
+                            ->visible(fn (?Paper $record): bool => ! $disableForAdminEdit($record)),
+                        TextEntry::make('submission_author')
+                            ->label('Author')
+                            ->state(fn (?Paper $record): string => $record?->author?->name ?? 'Not available')
+                            ->visible($disableForAdminEdit),
+                        TextEntry::make('submission_author_email')
+                            ->label('Author email')
+                            ->state(fn (?Paper $record): string => $record?->author?->email ?? 'Not available')
+                            ->visible($disableForAdminEdit),
+                        TextEntry::make('submission_title')
+                            ->label('Title')
+                            ->state(fn (?Paper $record): string => $record?->title ?? 'Not available')
+                            ->visible($disableForAdminEdit),
+                        TextEntry::make('submission_track')
+                            ->label('Track')
+                            ->state(fn (?Paper $record): string => $record?->track ?? 'Not available')
+                            ->visible($disableForAdminEdit),
+                        TextEntry::make('submission_option_display')
+                            ->label('Submission type')
+                            ->state(fn (?Paper $record): string => match ($record?->submission_option) {
+                                'full_submission' => 'Full submission',
+                                'abstract_submission' => 'Abstract submission',
+                                default => 'Not available',
+                            })
+                            ->visible($disableForAdminEdit),
+                        TextEntry::make('submission_affiliation')
+                            ->label('Affiliation')
+                            ->state(fn (?Paper $record): string => $record?->affiliation ?: 'Not provided')
+                            ->visible($disableForAdminEdit),
+                        TextEntry::make('submission_country')
+                            ->label('Country')
+                            ->state(fn (?Paper $record): string => $record?->country ?: 'Not provided')
+                            ->visible($disableForAdminEdit),
+                        TextEntry::make('submission_phone')
+                            ->label('Phone')
+                            ->state(fn (?Paper $record): string => $record?->phone ?: 'Not provided')
+                            ->visible($disableForAdminEdit),
+                        TextEntry::make('submission_date')
+                            ->label('Submitted')
+                            ->state(fn (?Paper $record): string => $record?->submitted_at?->format('M j, Y, g:i A') ?? 'Not available')
+                            ->visible($disableForAdminEdit),
+                        Section::make('Abstract and keywords')
+                            ->description("Read-only content from the author's submission.")
+                            ->icon('heroicon-o-bars-3-bottom-left')
+                            ->schema([
+                                TextEntry::make('submission_abstract')
+                                    ->label('Abstract')
+                                    ->state(fn (?Paper $record): string => $record?->abstract ?: 'Not provided')
+                                    ->visible($disableForAdminEdit)
+                                    ->columnSpanFull()
+                                    ->prose(),
+                                Forms\Components\Textarea::make('abstract')
+                                    ->rows(6)
+                                    ->required()
+                                    ->disabled($disableSubmissionDetails)
+                                    ->visible(fn (?Paper $record): bool => ! $disableForAdminEdit($record)),
+                                TextEntry::make('submission_keywords')
+                                    ->label('Keywords')
+                                    ->state(fn (?Paper $record): string => $record?->keywords ?: 'Not provided')
+                                    ->visible($disableForAdminEdit)
+                                    ->columnSpanFull(),
+                                Forms\Components\Textarea::make('keywords')
+                                    ->rows(3)
+                                    ->required()
+                                    ->disabled($disableSubmissionDetails)
+                                    ->visible(fn (?Paper $record): bool => ! $disableForAdminEdit($record)),
+                            ])
+                            ->columns(2)
+                            ->columnSpanFull(),
+                        Section::make('Submitted files')
+                            ->description('Original files attached to this submission.')
+                            ->icon('heroicon-o-paper-clip')
+                            ->schema([
+                                TextEntry::make('submitted_pdf')
+                                    ->label('Paper PDF')
+                                    ->state(fn (?Paper $record): string => filled($record?->file_path)
+                                        ? basename($record->file_path)
+                                        : 'No file uploaded')
+                                    ->url(fn (?Paper $record): ?string => filled($record?->file_path)
+                                        ? route('admin.papers.pdf', $record).'?download=1'
+                                        : null)
+                                    ->visible($disableForAdminEdit),
+                                Forms\Components\FileUpload::make('paper_upload')
+                                    ->label('Paper PDF')
+                                    ->disk('local')
+                                    ->directory('papers')
+                                    ->acceptedFileTypes(['application/pdf'])
+                                    ->maxSize(10240)
+                                    ->required(fn (?Paper $record): bool => ! filled($record?->file_path))
+                                    ->helperText('PDF only, maximum 10 MB.')
+                                    ->disabled($disableSubmissionDetails)
+                                    ->columnSpanFull()
+                                    ->visible(fn (?Paper $record): bool => ! $disableForAdminEdit($record)),
+                                TextEntry::make('submitted_docx')
+                                    ->label('Paper DOCX')
+                                    ->state(fn (?Paper $record): string => filled($record?->docx_file_path)
+                                        ? basename($record->docx_file_path)
+                                        : 'No file uploaded')
+                                    ->url(fn (?Paper $record): ?string => filled($record?->docx_file_path)
+                                        ? route('admin.papers.docx', $record)
+                                        : null)
+                                    ->visible($disableForAdminEdit),
+                                Forms\Components\FileUpload::make('paper_docx_upload')
+                                    ->label('Paper DOCX')
+                                    ->disk('local')
+                                    ->directory('papers')
+                                    ->acceptedFileTypes(['application/vnd.openxmlformats-officedocument.wordprocessingml.document'])
+                                    ->maxSize(10240)
+                                    ->helperText('Optional DOCX file, maximum 10 MB.')
+                                    ->disabled($disableSubmissionDetails)
+                                    ->columnSpanFull()
+                                    ->visible(fn (?Paper $record): bool => ! $disableForAdminEdit($record)),
+                            ])
+                            ->columns(2)
+                            ->columnSpanFull(),
                     ])
-                    ->visible(fn (): bool => auth()->user()?->isAdmin() ?? false),
+                    ->columns(2),
                 Section::make('Sent email history')
+                    ->icon('heroicon-o-envelope')
                     ->schema([
                         Forms\Components\Placeholder::make('sent_email_history')
                             ->hiddenLabel()
