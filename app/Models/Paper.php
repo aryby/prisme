@@ -23,6 +23,8 @@ class Paper extends Model
         'phone',
         'file_path',
         'file_disk',
+        'docx_file_path',
+        'docx_file_disk',
         'certificate_path',
         'certificate_sent_at',
         'status',

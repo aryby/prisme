@@ -27,6 +27,12 @@ class EditReview extends EditRecord
                 ->url(fn (): string => route('reviewer.reviews.paper', ['review' => $this->record]).'?download=1')
                 ->visible(fn (): bool => auth()->user()?->isReviewer()
                     && filled($this->record->paper->file_path)),
+            Action::make('downloadPaperDocx')
+                ->label('Download paper DOCX')
+                ->icon('heroicon-o-arrow-down-tray')
+                ->url(fn (): string => route('reviewer.reviews.docx', ['review' => $this->record]))
+                ->visible(fn (): bool => auth()->user()?->isReviewer()
+                    && filled($this->record->paper->docx_file_path)),
         ];
     }
 

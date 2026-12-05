@@ -205,6 +205,12 @@ class ReviewResource extends Resource
                     ->url(fn (Review $record): string => route('reviewer.reviews.paper', ['review' => $record]).'?download=1')
                     ->visible(fn (Review $record): bool => auth()->user()?->isReviewer()
                         && filled($record->paper->file_path)),
+                Action::make('downloadPaperDocx')
+                    ->label('Download paper DOCX')
+                    ->icon('heroicon-o-arrow-down-tray')
+                    ->url(fn (Review $record): string => route('reviewer.reviews.docx', ['review' => $record]))
+                    ->visible(fn (Review $record): bool => auth()->user()?->isReviewer()
+                        && filled($record->paper->docx_file_path)),
             ]);
     }
 

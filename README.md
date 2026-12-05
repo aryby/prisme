@@ -35,6 +35,8 @@ The PHP runtime must also allow uploads larger than 10 MB for slider images. Set
 
 Administrators can upload and email a PDF certificate from a paper's edit page, customizing the email subject and message for each send. Authors can download certificates attached to their submissions from the author dashboard.
 
+Paper submissions require either a PDF or a DOCX file (maximum 10 MB). Administrators can attach or replace a DOCX from the paper editor; authors and admins can download it from their dashboards, and assigned reviewers can download DOCX submissions from their review pages.
+
 ## Email open tracking
 
 Recipients can opt in to first-party email open tracking from their dashboard profile. Tracking pixels are only added to HTML emails sent to one verified recipient who has opted in; the `log` and `array` mailers are excluded. Open records are visible to admins at `/admin/mail-open-trackings` and are pruned after 30 days when Laravel's scheduler is running. Set `APP_URL` to the public HTTPS address of the app for pixel URLs to work. Email clients may block or preload images, so open counts are approximate and tracking pixels may affect deliverability.

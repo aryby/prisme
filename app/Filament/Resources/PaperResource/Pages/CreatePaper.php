@@ -13,7 +13,13 @@ class CreatePaper extends CreateRecord
     {
         $data['file_path'] = $data['paper_upload'];
         $data['file_disk'] = 'local';
+        if (filled($data['paper_docx_upload'] ?? null)) {
+            $data['docx_file_path'] = $data['paper_docx_upload'];
+            $data['docx_file_disk'] = 'local';
+        }
+
         unset($data['paper_upload']);
+        unset($data['paper_docx_upload']);
 
         return $data;
     }

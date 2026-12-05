@@ -134,6 +134,15 @@ class EditPaper extends EditRecord
                 ->visible(fn (): bool => filled($this->record->file_path)
                     && (auth()->user()?->isAdmin()
                         || (auth()->user()?->isAuthor() && $this->record->author_id === auth()->id()))),
+            Action::make('downloadDocx')
+                ->label('Download DOCX')
+                ->icon('heroicon-o-arrow-down-tray')
+                ->url(fn (): string => auth()->user()?->isAdmin()
+                    ? route('admin.papers.docx', $this->record)
+                    : route('author.papers.docx', $this->record))
+                ->visible(fn (): bool => filled($this->record->docx_file_path)
+                    && (auth()->user()?->isAdmin()
+                        || (auth()->user()?->isAuthor() && $this->record->author_id === auth()->id()))),
             DeleteAction::make()
                 ->visible(fn (): bool => auth()->user()?->isAdmin() ?? false),
         ];
@@ -154,8 +163,13 @@ class EditPaper extends EditRecord
             $data['file_path'] = $data['paper_upload'];
             $data['file_disk'] = 'local';
         }
+        if (filled($data['paper_docx_upload'] ?? null)) {
+            $data['docx_file_path'] = $data['paper_docx_upload'];
+            $data['docx_file_disk'] = 'local';
+        }
 
         unset($data['paper_upload']);
+        unset($data['paper_docx_upload']);
 
         return $data;
     }

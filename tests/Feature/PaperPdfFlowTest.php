@@ -80,6 +80,46 @@ class PaperPdfFlowTest extends TestCase
             ->assertNotFound();
     }
 
+    public function test_public_submission_accepts_docx_as_the_paper_file(): void
+    {
+        Storage::fake('local');
+        Mail::fake();
+        Notification::fake();
+
+        $this->post(route('submission.store'), [
+            'submission_option' => 'full_submission',
+            'title' => 'DOCX submission',
+            'track' => 'AI',
+            'abstract' => 'A detailed research abstract.',
+            'keywords' => 'research, docx',
+            'name' => 'DOCX Author',
+            'email' => 'docx-author@example.com',
+            'affiliation' => 'Example University',
+            'country' => 'US',
+            'phone' => '',
+            'file' => UploadedFile::fake()->create(
+                'submission.docx',
+                64,
+                'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            ),
+            'originality' => '1',
+            'copyright' => '1',
+            'attendance' => '1',
+        ])->assertRedirect(route('filament.author.pages.dashboard'));
+
+        $paper = Paper::query()->where('title', 'DOCX submission')->firstOrFail();
+        $this->assertNull($paper->file_path);
+        $this->assertSame('local', $paper->docx_file_disk);
+        Storage::disk('local')->assertExists($paper->docx_file_path);
+
+        $author = User::query()->where('email', 'docx-author@example.com')->firstOrFail();
+        $this->actingAs($author)
+            ->get(route('author.papers.docx', $paper))
+            ->assertOk()
+            ->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')
+            ->assertHeader('content-disposition', 'attachment; filename='.basename($paper->docx_file_path));
+    }
+
     public function test_existing_author_receives_submission_details_without_password_reset(): void
     {
         Storage::fake('local');
@@ -143,6 +183,11 @@ class PaperPdfFlowTest extends TestCase
                     'filament-upload.pdf',
                     "%PDF-1.4\n1 0 obj\n<<>>\nendobj\n",
                 ),
+                'paper_docx_upload' => UploadedFile::fake()->create(
+                    'filament-upload.docx',
+                    64,
+                    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                ),
                 'reviews' => [],
             ])
             ->call('create')
@@ -151,6 +196,13 @@ class PaperPdfFlowTest extends TestCase
         $paper = Paper::query()->where('title', 'Filament upload')->firstOrFail();
         $this->assertSame('local', $paper->file_disk);
         Storage::disk('local')->assertExists($paper->file_path);
+        $this->assertSame('local', $paper->docx_file_disk);
+        Storage::disk('local')->assertExists($paper->docx_file_path);
+
+        $this->actingAs($admin)
+            ->get(route('admin.papers.docx', $paper))
+            ->assertOk()
+            ->assertHeader('content-disposition', 'attachment; filename='.basename($paper->docx_file_path));
     }
 
     public function test_admin_can_replace_an_existing_pdf_with_a_private_upload(): void
@@ -187,6 +239,11 @@ class PaperPdfFlowTest extends TestCase
                     'replacement.pdf',
                     "%PDF-1.4\n1 0 obj\n<<>>\nendobj\n",
                 ),
+                'paper_docx_upload' => UploadedFile::fake()->create(
+                    'replacement.docx',
+                    64,
+                    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                ),
                 'reviews' => [],
             ])
             ->call('save')
@@ -196,5 +253,7 @@ class PaperPdfFlowTest extends TestCase
         $this->assertSame('local', $paper->file_disk);
         $this->assertNotSame('papers/old.pdf', $paper->file_path);
         Storage::disk('local')->assertExists($paper->file_path);
+        $this->assertSame('local', $paper->docx_file_disk);
+        Storage::disk('local')->assertExists($paper->docx_file_path);
     }
 }

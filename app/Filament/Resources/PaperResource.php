@@ -95,6 +95,15 @@ class PaperResource extends Resource
                             ->helperText('PDF only, maximum 10 MB.')
                             ->disabled($disableForAuthorEdit)
                             ->columnSpanFull(),
+                        Forms\Components\FileUpload::make('paper_docx_upload')
+                            ->label('Paper DOCX')
+                            ->disk('local')
+                            ->directory('papers')
+                            ->acceptedFileTypes(['application/vnd.openxmlformats-officedocument.wordprocessingml.document'])
+                            ->maxSize(10240)
+                            ->helperText('Optional DOCX file, maximum 10 MB.')
+                            ->disabled($disableForAuthorEdit)
+                            ->columnSpanFull(),
                         Forms\Components\DateTimePicker::make('submitted_at')
                             ->disabled($disableForAuthorEdit),
                     ])
@@ -296,6 +305,15 @@ class PaperResource extends Resource
                         ? route('admin.papers.pdf', $record)
                         : route('author.papers.pdf', $record)).'?download=1')
                     ->visible(fn (Paper $record): bool => filled($record->file_path)
+                        && (auth()->user()?->isAdmin()
+                            || (auth()->user()?->isAuthor() && $record->author_id === auth()->id()))),
+                Action::make('downloadDocx')
+                    ->label('Download DOCX')
+                    ->icon('heroicon-o-arrow-down-tray')
+                    ->url(fn (Paper $record): string => auth()->user()?->isAdmin()
+                        ? route('admin.papers.docx', $record)
+                        : route('author.papers.docx', $record))
+                    ->visible(fn (Paper $record): bool => filled($record->docx_file_path)
                         && (auth()->user()?->isAdmin()
                             || (auth()->user()?->isAuthor() && $record->author_id === auth()->id()))),
                 Action::make('downloadCertificate')

@@ -11,6 +11,7 @@ use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Auth;
 use App\Mail\SubmissionConfirmation;
+use Illuminate\Validation\ValidationException;
 
 class SubmissionController extends Controller
 {
@@ -46,13 +47,27 @@ class SubmissionController extends Controller
             'affiliation' => 'required|string|max:255',
             'country' => 'required|string|max:255',
             'phone' => 'nullable|string|max:255',
-            'file' => 'required|file|mimes:pdf|max:10240', // Max 10MB PDF
+            'file' => 'required|file|mimes:pdf,docx|max:10240',
             'originality' => 'required|accepted',
             'copyright' => 'required|accepted',
             'attendance' => 'required|accepted',
         ]);
 
-        $filePath = $request->file('file')->store('papers', 'local');
+        $uploadedFile = $request->file('file');
+        $extension = $uploadedFile->guessExtension();
+
+        if (! in_array($extension, ['pdf', 'docx'], true)) {
+            throw ValidationException::withMessages([
+                'file' => 'The paper must be a PDF or DOCX file.',
+            ]);
+        }
+
+        $filePath = $extension === 'pdf'
+            ? $uploadedFile->store('papers', 'local')
+            : null;
+        $docxFilePath = $extension === 'docx'
+            ? $uploadedFile->store('papers', 'local')
+            : null;
 
         // Find or create user
         $randomPassword = Str::random(10);
@@ -79,6 +94,8 @@ class SubmissionController extends Controller
             'phone' => $request->phone,
             'file_path' => $filePath,
             'file_disk' => 'local',
+            'docx_file_path' => $docxFilePath,
+            'docx_file_disk' => $docxFilePath ? 'local' : null,
             'status' => 'under_review',
             'submitted_at' => now(),
         ]);

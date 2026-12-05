@@ -2,16 +2,19 @@
 
 use App\Http\Controllers\AboutController;
 use App\Http\Controllers\Admin\PaperPreviewController;
+use App\Http\Controllers\Admin\PaperDocxDownloadController as AdminPaperDocxDownloadController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Auth\VerificationController;
 use App\Http\Controllers\Author\CertificateDownloadController;
 use App\Http\Controllers\Author\PaperDownloadController as AuthorPaperDownloadController;
+use App\Http\Controllers\Author\PaperDocxDownloadController as AuthorPaperDocxDownloadController;
 use App\Http\Controllers\CallForPapersController;
 use App\Http\Controllers\CommitteeController;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\Reviewer\PaperDownloadController;
+use App\Http\Controllers\Reviewer\DocxDownloadController as ReviewerDocxDownloadController;
 use App\Http\Controllers\SubmissionController;
 use App\Models\ImportantDate;
 use Illuminate\Support\Facades\Auth;
@@ -80,9 +83,17 @@ Route::get('/reviewer/reviews/{review}/paper', PaperDownloadController::class)
     ->middleware('auth')
     ->name('reviewer.reviews.paper');
 
+Route::get('/reviewer/reviews/{review}/docx', ReviewerDocxDownloadController::class)
+    ->middleware('auth')
+    ->name('reviewer.reviews.docx');
+
 Route::get('/author/papers/{paper}/pdf', AuthorPaperDownloadController::class)
     ->middleware('auth')
     ->name('author.papers.pdf');
+
+Route::get('/author/papers/{paper}/docx', AuthorPaperDocxDownloadController::class)
+    ->middleware('auth')
+    ->name('author.papers.docx');
 
 Route::get('/author/papers/{paper}/certificate', CertificateDownloadController::class)
     ->middleware('auth')
@@ -91,6 +102,10 @@ Route::get('/author/papers/{paper}/certificate', CertificateDownloadController::
 Route::get('/admin/papers/{paper}/pdf', PaperPreviewController::class)
     ->middleware('auth')
     ->name('admin.papers.pdf');
+
+Route::get('/admin/papers/{paper}/docx', AdminPaperDocxDownloadController::class)
+    ->middleware('auth')
+    ->name('admin.papers.docx');
 
 // Email verification routes
 Route::get('/email/verify/{id}/{hash}', [VerificationController::class, 'verify'])

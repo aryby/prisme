@@ -176,6 +176,7 @@ class ReviewerPanelTest extends TestCase
     {
         Storage::fake('local');
         Storage::disk('local')->put('papers/assigned.pdf', 'paper content');
+        Storage::disk('local')->put('papers/assigned.docx', 'docx content');
 
         $reviewer = User::factory()->create([
             'role' => 'reviewer',
@@ -190,6 +191,8 @@ class ReviewerPanelTest extends TestCase
         $paper->update([
             'file_path' => 'papers/assigned.pdf',
             'file_disk' => 'local',
+            'docx_file_path' => 'papers/assigned.docx',
+            'docx_file_disk' => 'local',
         ]);
 
         $assignedReview = Review::create([
@@ -217,6 +220,18 @@ class ReviewerPanelTest extends TestCase
             ->assertHeader('content-disposition', 'attachment; filename=assigned.pdf');
 
         $this->get(route('reviewer.reviews.paper', $otherReview))
+            ->assertNotFound();
+
+        $this->get("/reviewer/dashboard/reviews/{$assignedReview->id}/edit")
+            ->assertOk()
+            ->assertSee('Download paper DOCX');
+
+        $this->get(route('reviewer.reviews.docx', $assignedReview))
+            ->assertOk()
+            ->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')
+            ->assertHeader('content-disposition', 'attachment; filename=assigned.docx');
+
+        $this->get(route('reviewer.reviews.docx', $otherReview))
             ->assertNotFound();
     }
 

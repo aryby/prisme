@@ -431,8 +431,8 @@
                     <div class="control-group">
                         <label class="control-label" for="file">Upload Paper *</label>
                         <div class="controls">
-                            <input type="file" id="file" name="file" accept=".pdf" required>
-                            <p class="help-block">PDF format only, maximum file size: 10 MB.</p>
+                            <input type="file" id="file" name="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" required>
+                            <p class="help-block">PDF or DOCX format, maximum file size: 10 MB.</p>
                         </div>
                     </div>
                 </div>
