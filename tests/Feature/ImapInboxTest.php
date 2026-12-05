@@ -1,0 +1,80 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Filament\Resources\ImapAccountResource\Pages\CreateImapAccount;
+use App\Models\ImapAccount;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+class ImapInboxTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_admin_can_access_the_imap_inbox_and_manage_accounts(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $this->actingAs($admin)
+            ->get('/admin/namecheap-inbox')
+            ->assertOk()
+            ->assertSee('Boîte de réception IMAP');
+
+        $this->actingAs($admin)
+            ->get('/admin/imap-accounts')
+            ->assertOk()
+            ->assertSee('Boîtes de réception');
+
+        Livewire::actingAs($admin)
+            ->test(CreateImapAccount::class)
+            ->fillForm([
+                'name' => 'Support',
+                'email' => 'support@example.com',
+                'host' => 'mail.privateemail.com',
+                'port' => 993,
+                'encryption' => 'ssl',
+                'username' => 'support@example.com',
+                'password' => 'mailbox-secret',
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $this->assertSame('mailbox-secret', ImapAccount::query()->where('email', 'support@example.com')->firstOrFail()->password);
+    }
+
+    public function test_non_admin_cannot_access_the_imap_inbox_or_accounts(): void
+    {
+        $author = User::factory()->create(['role' => 'author']);
+
+        $this->actingAs($author)
+            ->get('/admin/namecheap-inbox')
+            ->assertForbidden();
+
+        $this->actingAs($author)
+            ->get('/admin/imap-accounts')
+            ->assertForbidden();
+    }
+
+    public function test_mailbox_password_is_encrypted_in_the_database(): void
+    {
+        $account = ImapAccount::query()->create([
+            'name' => 'Support',
+            'email' => 'support@example.com',
+            'host' => 'mail.privateemail.com',
+            'port' => 993,
+            'encryption' => 'ssl',
+            'username' => 'support@example.com',
+            'password' => 'mailbox-secret',
+        ]);
+
+        $storedPassword = DB::table('imap_accounts')
+            ->where('id', $account->id)
+            ->value('password');
+
+        $this->assertNotSame('mailbox-secret', $storedPassword);
+        $this->assertSame('mailbox-secret', $account->fresh()->password);
+    }
+}

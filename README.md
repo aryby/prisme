@@ -41,6 +41,12 @@ Recipients can opt in to first-party email open tracking from their dashboard pr
 
 Resending from `/admin/mails` requires choosing a user account and sends only to that user's current email address. Resends are queued, so a queue worker must be running.
 
+## Namecheap email inboxes
+
+Admins can read incoming IMAP messages from **Emails → Réception IMAP** in `/admin`. Add each mailbox under **Emails → Boîtes de réception**. Namecheap Private Email uses `mail.privateemail.com`, port `993`, and SSL by default; if the email service is hosted elsewhere by Namecheap, use the IMAP host and port provided for that service. The IMAP username is usually the full email address.
+
+Mailbox passwords are encrypted in the database with Laravel's `APP_KEY`; keep that key secret and stable, and configure it before adding accounts. The inbox displays the latest 30 messages and loads message bodies as plain text, so remote HTML and embedded content are not rendered. Run `php artisan migrate` after deploying.
+
 ## Learning Laravel
 
 Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
