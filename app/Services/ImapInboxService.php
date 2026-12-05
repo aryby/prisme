@@ -33,7 +33,7 @@ class ImapInboxService
                     'subject' => $message->getSubject()->toString() ?: '(Sans objet)',
                     'from' => $from?->mail ?? (string) $from ?: 'Expéditeur inconnu',
                     'date' => $date !== '' ? Carbon::parse($date)->toDateTimeString() : '',
-                    'seen' => $message->hasFlag('seen'),
+                    'seen' => $message->hasFlag('seen') || $message->hasFlag('answered'),
                 ];
             }
 
@@ -55,6 +55,10 @@ class ImapInboxService
 
             if ($body === '') {
                 $body = html_entity_decode(strip_tags($message->getHTMLBody()), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            }
+
+            if (! $message->hasFlag('seen') && ! $message->setFlag('Seen')) {
+                throw new \RuntimeException('Impossible de marquer ce message comme lu sur le serveur IMAP.');
             }
 
             return [

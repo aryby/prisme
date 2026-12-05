@@ -1,5 +1,8 @@
 <x-filament-panels::page>
-    <div class="space-y-6">
+    <div
+        class="space-y-6"
+        x-on:focus.window="if (! $wire.selectedMessage && $wire.accountId) $wire.loadMessages()"
+    >
         @if ($selectedMessage)
             <x-filament::button
                 tag="a"
