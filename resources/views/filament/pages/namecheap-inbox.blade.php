@@ -8,7 +8,7 @@
                     </label>
                     <select
                         id="imap-account"
-                        wire:model="accountId"
+                        wire:model.live="accountId"
                         class="fi-select-input block w-full rounded-lg border-gray-300 bg-white py-2 pe-8 ps-3 text-base text-gray-950 shadow-sm outline-none transition duration-75 focus:border-primary-500 focus:ring-1 focus:ring-inset focus:ring-primary-500 disabled:pointer-events-none disabled:opacity-70 dark:border-white/10 dark:bg-white/5 dark:text-white dark:focus:border-primary-500 sm:text-sm"
                     >
                         <option value="">Choisir une boîte</option>

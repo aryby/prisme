@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Filament\Pages\NamecheapInbox;
 use App\Filament\Resources\ImapAccountResource\Pages\CreateImapAccount;
 use App\Models\ImapAccount;
 use App\Models\User;
@@ -56,6 +57,28 @@ class ImapInboxTest extends TestCase
         $this->actingAs($author)
             ->get('/admin/imap-accounts')
             ->assertForbidden();
+    }
+
+    public function test_selecting_a_mailbox_enables_the_load_messages_button(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $account = ImapAccount::query()->create([
+            'name' => 'Support',
+            'email' => 'support@example.com',
+            'host' => 'mail.privateemail.com',
+            'port' => 993,
+            'encryption' => 'ssl',
+            'username' => 'support@example.com',
+            'password' => 'mailbox-secret',
+        ]);
+
+        $component = Livewire::actingAs($admin)->test(NamecheapInbox::class);
+
+        $component
+            ->assertSeeHtml('wire:model.live="accountId"')
+            ->assertSeeHtml('disabled="disabled"')
+            ->set('accountId', $account->id)
+            ->assertDontSeeHtml('disabled="disabled"');
     }
 
     public function test_mailbox_password_is_encrypted_in_the_database(): void
