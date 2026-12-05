@@ -81,6 +81,34 @@ class ImapInboxTest extends TestCase
             ->assertDontSeeHtml('disabled="disabled"');
     }
 
+    public function test_read_and_unread_messages_have_distinct_status_icons(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        Livewire::actingAs($admin)
+            ->test(NamecheapInbox::class)
+            ->set('messages', [
+                [
+                    'uid' => 101,
+                    'subject' => 'Unread message',
+                    'from' => 'sender@example.com',
+                    'date' => '2026-12-05 10:00:00',
+                    'seen' => false,
+                ],
+                [
+                    'uid' => 102,
+                    'subject' => 'Read message',
+                    'from' => 'sender@example.com',
+                    'date' => '2026-12-05 09:00:00',
+                    'seen' => true,
+                ],
+            ])
+            ->assertSeeHtml('aria-label="Non lu"')
+            ->assertSeeHtml('aria-label="Lu"')
+            ->assertSee('text-primary-600')
+            ->assertSee('text-gray-400');
+    }
+
     public function test_mailbox_password_is_encrypted_in_the_database(): void
     {
         $account = ImapAccount::query()->create([

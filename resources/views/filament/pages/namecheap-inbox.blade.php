@@ -40,6 +40,9 @@
                     <table class="w-full divide-y divide-gray-200 text-sm dark:divide-white/10">
                         <thead>
                             <tr class="text-left text-gray-500 dark:text-gray-400">
+                                <th class="w-10 px-3 py-2 font-medium">
+                                    <span class="sr-only">Statut</span>
+                                </th>
                                 <th class="px-3 py-2 font-medium">Expéditeur</th>
                                 <th class="px-3 py-2 font-medium">Objet</th>
                                 <th class="px-3 py-2 font-medium">Date</th>
@@ -48,6 +51,19 @@
                         <tbody class="divide-y divide-gray-200 dark:divide-white/10">
                             @foreach ($messages as $message)
                                 <tr class="{{ $message['seen'] ? '' : 'font-semibold' }}">
+                                    <td
+                                        class="w-10 px-3 py-3"
+                                        aria-label="{{ $message['seen'] ? 'Lu' : 'Non lu' }}"
+                                        title="{{ $message['seen'] ? 'Lu' : 'Non lu' }}"
+                                    >
+                                        @if ($message['seen'])
+                                            <x-heroicon-o-envelope-open class="h-5 w-5 text-gray-400 dark:text-gray-500" aria-hidden="true" />
+                                            <span class="sr-only">Lu</span>
+                                        @else
+                                            <x-heroicon-s-envelope class="h-5 w-5 text-primary-600 dark:text-primary-400" aria-hidden="true" />
+                                            <span class="sr-only">Non lu</span>
+                                        @endif
+                                    </td>
                                     <td class="whitespace-nowrap px-3 py-3">{{ $message['from'] }}</td>
                                     <td class="px-3 py-3">
                                         <button
