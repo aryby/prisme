@@ -100,6 +100,7 @@ class AdminPaperAssignmentTest extends TestCase
             ->assertSee('123456789')
             ->assertSee('Detailed research abstract.')
             ->assertSee('research, review')
+            ->assertSee('More')
             ->assertSee('paper.pdf')
             ->assertSee('Save changes')
             ->assertSee('Cancel')

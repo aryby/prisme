@@ -54,49 +54,6 @@ class PaperResource extends Resource
 
         return $schema
             ->components([
-                Section::make('Editorial status and reviewers')
-                    ->description('Update the paper status and manage reviewer assignments.')
-                    ->icon('heroicon-o-clipboard-document-check')
-                    ->footerActions([
-                        Action::make('save')
-                            ->label('Save changes')
-                            ->icon('heroicon-o-check')
-                            ->submit('save')
-                            ->keyBindings(['mod+s']),
-                        Action::make('cancel')
-                            ->label('Cancel')
-                            ->color('gray')
-                            ->url(fn (): string => self::getUrl('index')),
-                    ])
-                    ->schema([
-                        Forms\Components\Select::make('status')
-                            ->options([
-                                'submitted' => 'Submitted',
-                                'under_review' => 'Under review',
-                                'accepted' => 'Accepted',
-                                'rejected' => 'Rejected',
-                            ])
-                            ->required()
-                            ->disabled($disableForAuthorEdit),
-                        Forms\Components\Repeater::make('reviews')
-                            ->relationship()
-                            ->label('Reviewer assignments')
-                            ->schema([
-                                Forms\Components\Select::make('reviewer_id')
-                                    ->label('Reviewer')
-                                    ->options(fn (): array => User::query()
-                                        ->where('role', 'reviewer')
-                                        ->orderBy('name')
-                                        ->pluck('name', 'id')
-                                        ->all())
-                                    ->searchable()
-                                    ->disableOptionsWhenSelectedInSiblingRepeaterItems()
-                                    ->required(),
-                            ])
-                            ->addActionLabel('Assign reviewer')
-                            ->columns(1)
-                            ->visible(fn (): bool => auth()->user()?->isAdmin() ?? false),
-                    ]),
                 Section::make('Submission')
                     ->description('Author and paper information.')
                     ->icon('heroicon-o-document-text')
@@ -189,7 +146,24 @@ class PaperResource extends Resource
                                     ->state(fn (?Paper $record): string => $record?->abstract ?: 'Not provided')
                                     ->visible($disableForAdminEdit)
                                     ->columnSpanFull()
-                                    ->prose(),
+                                    ->prose()
+                                    ->lineClamp(3)
+                                    ->suffixAction(
+                                        Action::make('viewFullAbstract')
+                                            ->label('More')
+                                            ->button()
+                                            ->icon('heroicon-o-eye')
+                                            ->tooltip('Read the full abstract')
+                                            ->modalHeading('Full abstract')
+                                            ->modalWidth('4xl')
+                                            ->modalContent(fn (?Paper $record): HtmlString => new HtmlString(
+                                                '<div class="max-h-[60vh] overflow-y-auto whitespace-pre-wrap text-sm leading-6">'
+                                                    .e($record?->abstract ?: 'No abstract provided.')
+                                                    .'</div>',
+                                            ))
+                                            ->modalSubmitAction(false)
+                                            ->modalCancelActionLabel('Close'),
+                                    ),
                                 Forms\Components\Textarea::make('abstract')
                                     ->rows(6)
                                     ->required()
@@ -256,19 +230,63 @@ class PaperResource extends Resource
                             ->columnSpanFull(),
                     ])
                     ->columns(2),
-                Section::make('Sent email history')
-                    ->icon('heroicon-o-envelope')
-                    ->schema([
-                        Forms\Components\Placeholder::make('sent_email_history')
-                            ->hiddenLabel()
-                            ->content(fn (?Paper $record): HtmlString => new HtmlString(
-                                view('filament.resources.users.email-history', [
-                                    'messages' => $record?->author?->sentMessages ?? collect(),
-                                ])->render(),
-                            ))
-                            ->columnSpanFull(),
+                Section::make('Editorial status and reviewers')
+                    ->description('Update the paper status and manage reviewer assignments.')
+                    ->icon('heroicon-o-clipboard-document-check')
+                    ->footerActions([
+                        Action::make('save')
+                            ->label('Save changes')
+                            ->icon('heroicon-o-check')
+                            ->submit('save')
+                            ->keyBindings(['mod+s']),
+                        Action::make('cancel')
+                            ->label('Cancel')
+                            ->color('gray')
+                            ->url(fn (): string => self::getUrl('index')),
                     ])
-                    ->visible(fn (): bool => auth()->user()?->isAdmin() ?? false),
+                    ->schema([
+                        Forms\Components\Select::make('status')
+                            ->options([
+                                'submitted' => 'Submitted',
+                                'under_review' => 'Under review',
+                                'accepted' => 'Accepted',
+                                'rejected' => 'Rejected',
+                            ])
+                            ->required()
+                            ->disabled($disableForAuthorEdit),
+                        Forms\Components\Repeater::make('reviews')
+                            ->relationship()
+                            ->label('Reviewer assignments')
+                            ->schema([
+                                Forms\Components\Select::make('reviewer_id')
+                                    ->label('Reviewer')
+                                    ->options(fn (): array => User::query()
+                                        ->where('role', 'reviewer')
+                                        ->orderBy('name')
+                                        ->pluck('name', 'id')
+                                        ->all())
+                                    ->searchable()
+                                    ->disableOptionsWhenSelectedInSiblingRepeaterItems()
+                                    ->required(),
+                            ])
+                            ->addActionLabel('Assign reviewer')
+                            ->columns(1)
+                            ->visible(fn (): bool => auth()->user()?->isAdmin() ?? false),
+                        Section::make('Sent email history')
+                            ->icon('heroicon-o-envelope')
+                            ->schema([
+                                Forms\Components\Placeholder::make('sent_email_history')
+                                    ->hiddenLabel()
+                                    ->content(fn (?Paper $record): HtmlString => new HtmlString(
+                                        view('filament.resources.users.email-history', [
+                                            'messages' => $record?->author?->sentMessages ?? collect(),
+                                        ])->render(),
+                                    ))
+                                    ->columnSpanFull(),
+                            ])
+                            ->columnSpanFull()
+                            ->visible(fn (): bool => auth()->user()?->isAdmin() ?? false),
+                    ]),
             ]);
     }
 
