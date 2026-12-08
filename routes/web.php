@@ -12,6 +12,7 @@ use App\Http\Controllers\Author\PaperDocxDownloadController as AuthorPaperDocxDo
 use App\Http\Controllers\CallForPapersController;
 use App\Http\Controllers\CommitteeController;
 use App\Http\Controllers\ContactController;
+use App\Http\Controllers\EmailOpenTrackingController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\Reviewer\PaperDownloadController;
 use App\Http\Controllers\Reviewer\DocxDownloadController as ReviewerDocxDownloadController;
@@ -38,6 +39,9 @@ Route::get('/committee', [CommitteeController::class, 'index'])->name('committee
 Route::get('/submission', [SubmissionController::class, 'index'])->name('submission');
 Route::post('/submission', [SubmissionController::class, 'store'])->name('submission.store');
 Route::get('/contact', [ContactController::class, 'index'])->name('contact');
+Route::get('/email/open/{uuid}', EmailOpenTrackingController::class)
+    ->whereUuid('uuid')
+    ->name('mail.open');
 Route::post('/contact', [ContactController::class, 'store'])
     ->middleware('throttle:5,1')
     ->name('contact.store');

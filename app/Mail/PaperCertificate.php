@@ -25,6 +25,7 @@ class PaperCertificate extends TrackedMailable
                 'paper' => $this->paper,
                 'author' => $this->paper->author,
                 'emailMessage' => $this->emailMessage,
+                'openTrackingUrl' => $this->openTrackingUrl(),
             ])
             ->attachFromStorageDisk(
                 'local',

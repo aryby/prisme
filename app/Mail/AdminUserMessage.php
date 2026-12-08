@@ -25,6 +25,7 @@ class AdminUserMessage extends TrackedMailable
                 'user' => $this->user,
                 'messageBody' => $this->messageBody,
                 'messageIsHtml' => $this->messageIsHtml,
+                'openTrackingUrl' => $this->openTrackingUrl(),
             ])
             ->attachUploadedFiles($this->emailAttachments);
     }

@@ -77,6 +77,34 @@ class PaperAuthorEmailTest extends TestCase
         $this->assertArrayHasKey($author->email, $loggedMail->to);
     }
 
+    public function test_opening_admin_email_pixel_records_an_open_event(): void
+    {
+        config(['mail.default' => 'array']);
+
+        $author = User::factory()->create(['role' => 'author']);
+
+        Mail::to($author->email)->send(
+            new AdminUserMessage($author, 'Paper update', 'Your paper was received.'),
+        );
+
+        $loggedMail = LoggedMail::query()->sole();
+        $openUrl = route('mail.open', ['uuid' => $loggedMail->uuid]);
+
+        $this->assertStringContainsString($openUrl, $loggedMail->html);
+
+        $this->get($openUrl)
+            ->assertOk()
+            ->assertHeader('content-type', 'image/gif');
+
+        $loggedMail->refresh();
+        $this->assertSame(1, $loggedMail->opens);
+        $this->assertNotNull($loggedMail->last_opened_at);
+        $this->assertDatabaseHas('mail_events', [
+            'mail_id' => $loggedMail->id,
+            'type' => 'opened',
+        ]);
+    }
+
     public function test_admin_can_open_the_author_email_modal_and_send_email(): void
     {
         Mail::fake();
