@@ -4,6 +4,7 @@ namespace App\Filament\Resources\ReviewResource\Pages;
 
 use App\Filament\Resources\ReviewResource;
 use Filament\Actions\Action;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Auth\Access\AuthorizationException;
 
@@ -33,6 +34,32 @@ class EditReview extends EditRecord
                 ->url(fn (): string => route('reviewer.reviews.docx', ['review' => $this->record]))
                 ->visible(fn (): bool => auth()->user()?->isReviewer()
                     && filled($this->record->paper->docx_file_path)),
+            Action::make('toggleCorrections')
+                ->label(fn (): string => $this->record->paper->correction_enabled
+                    ? 'Disable author corrections'
+                    : 'Enable author corrections')
+                ->icon(fn (): string => $this->record->paper->correction_enabled
+                    ? 'heroicon-o-lock-closed'
+                    : 'heroicon-o-lock-open')
+                ->color(fn (): string => $this->record->paper->correction_enabled ? 'gray' : 'success')
+                ->requiresConfirmation()
+                ->modalHeading(fn (): string => $this->record->paper->correction_enabled
+                    ? 'Disable corrections?'
+                    : 'Enable corrections?')
+                ->action(function (): void {
+                    $paper = $this->record->paper;
+                    $paper->update([
+                        'correction_enabled' => ! $paper->correction_enabled,
+                    ]);
+
+                    Notification::make()
+                        ->title($paper->correction_enabled
+                            ? 'Author corrections enabled'
+                            : 'Author corrections disabled')
+                        ->success()
+                        ->send();
+                })
+                ->visible(fn (): bool => auth()->user()?->isReviewer()),
         ];
     }
 

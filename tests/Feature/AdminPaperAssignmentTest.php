@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Filament\Resources\PaperResource\Pages\EditPaper;
+use App\Filament\Resources\ReviewResource\Pages\EditReview;
 use App\Mail\ReviewerPaperAssigned;
 use App\Models\Paper;
 use App\Models\Review;
@@ -62,6 +63,65 @@ class AdminPaperAssignmentTest extends TestCase
                 && str_contains($content, $paper->title)
                 && str_contains($content, route('reviewer.reviews.paper', ['review' => $mail->review]));
         });
+    }
+
+    public function test_admin_can_enable_and_disable_author_corrections(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+        ]);
+        $author = User::factory()->create([
+            'role' => 'author',
+        ]);
+        $paper = $this->createPaper($author);
+
+        $this->assertFalse((bool) $paper->correction_enabled);
+
+        Livewire::actingAs($admin)
+            ->test(EditPaper::class, ['record' => $paper->getRouteKey()])
+            ->assertFormFieldIsEnabled('correction_enabled')
+            ->fillForm([
+                'correction_enabled' => true,
+                'status' => $paper->status,
+            ])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertTrue((bool) $paper->refresh()->correction_enabled);
+
+        Livewire::actingAs($admin)
+            ->test(EditPaper::class, ['record' => $paper->getRouteKey()])
+            ->fillForm([
+                'correction_enabled' => false,
+                'status' => $paper->status,
+            ])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertFalse((bool) $paper->refresh()->correction_enabled);
+    }
+
+    public function test_reviewer_can_enable_author_corrections_from_review_edit(): void
+    {
+        $author = User::factory()->create([
+            'role' => 'author',
+        ]);
+        $reviewer = User::factory()->create([
+            'role' => 'reviewer',
+        ]);
+        $paper = $this->createPaper($author);
+        $review = Review::create([
+            'paper_id' => $paper->id,
+            'reviewer_id' => $reviewer->id,
+            'status' => 'pending',
+        ]);
+
+        Livewire::actingAs($reviewer)
+            ->test(EditReview::class, ['record' => $review->getRouteKey()])
+            ->callAction('toggleCorrections')
+            ->assertHasNoActionErrors();
+
+        $this->assertTrue((bool) $paper->refresh()->correction_enabled);
     }
 
     public function test_admin_can_change_status_without_editing_submission_details(): void

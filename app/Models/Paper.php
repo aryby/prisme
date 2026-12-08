@@ -28,6 +28,7 @@ class Paper extends Model
         'certificate_path',
         'certificate_sent_at',
         'status',
+        'correction_enabled',
         'submitted_at',
     ];
 
@@ -36,6 +37,7 @@ class Paper extends Model
         return [
             'submitted_at' => 'datetime',
             'certificate_sent_at' => 'datetime',
+            'correction_enabled' => 'boolean',
         ];
     }
 
@@ -47,6 +49,11 @@ class Paper extends Model
     public function reviews(): HasMany
     {
         return $this->hasMany(Review::class);
+    }
+
+    public function corrections(): HasMany
+    {
+        return $this->hasMany(PaperCorrection::class)->latest();
     }
 
     public function reviewerDecision(): string

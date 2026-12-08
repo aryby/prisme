@@ -8,6 +8,7 @@ use App\Filament\Resources\PaperResource\Pages\EditPaper;
 use App\Filament\Resources\PaperResource\Pages\ListPapers;
 use App\Mail\AdminUserMessage;
 use App\Models\Paper;
+use App\Models\PaperCorrection;
 use App\Models\User;
 use App\Models\UserEmailMessage;
 use Filament\Actions\Action;
@@ -229,6 +230,104 @@ class PaperResource extends Resource
                             ])
                             ->columns(2)
                             ->columnSpanFull(),
+                        Section::make('Submit a correction')
+                            ->description('These fields replace the submitted information only after you save.')
+                            ->icon('heroicon-o-arrow-path')
+                            ->schema([
+                                Forms\Components\TextInput::make('correction_track')
+                                    ->label('Track')
+                                    ->required()
+                                    ->default(fn (?Paper $record): ?string => $record?->track)
+                                    ->maxLength(255),
+                                Forms\Components\Select::make('correction_submission_option')
+                                    ->label('Submission type')
+                                    ->options([
+                                        'full_submission' => 'Full submission',
+                                        'abstract_submission' => 'Abstract submission',
+                                    ])
+                                    ->default(fn (?Paper $record): ?string => $record?->submission_option)
+                                    ->required(),
+                                Forms\Components\Textarea::make('correction_abstract')
+                                    ->label('Abstract')
+                                    ->rows(6)
+                                    ->required()
+                                    ->default(fn (?Paper $record): ?string => $record?->abstract)
+                                    ->columnSpanFull(),
+                                Forms\Components\Textarea::make('correction_keywords')
+                                    ->label('Keywords')
+                                    ->rows(3)
+                                    ->required()
+                                    ->default(fn (?Paper $record): ?string => $record?->keywords)
+                                    ->columnSpanFull(),
+                                Forms\Components\TextInput::make('correction_affiliation')
+                                    ->label('Affiliation')
+                                    ->default(fn (?Paper $record): ?string => $record?->affiliation)
+                                    ->maxLength(255),
+                                Forms\Components\TextInput::make('correction_country')
+                                    ->label('Country')
+                                    ->default(fn (?Paper $record): ?string => $record?->country)
+                                    ->maxLength(255),
+                                Forms\Components\TextInput::make('correction_phone')
+                                    ->label('Phone')
+                                    ->default(fn (?Paper $record): ?string => $record?->phone)
+                                    ->maxLength(255),
+                                Forms\Components\FileUpload::make('correction_paper_upload')
+                                    ->label('Corrected paper PDF')
+                                    ->disk('local')
+                                    ->directory('papers')
+                                    ->acceptedFileTypes(['application/pdf'])
+                                    ->maxSize(10240)
+                                    ->helperText('PDF only, maximum 10 MB. Leave empty to keep the current PDF.')
+                                    ->columnSpanFull(),
+                                Forms\Components\FileUpload::make('correction_paper_docx_upload')
+                                    ->label('Corrected paper DOCX')
+                                    ->disk('local')
+                                    ->directory('papers')
+                                    ->acceptedFileTypes(['application/vnd.openxmlformats-officedocument.wordprocessingml.document'])
+                                    ->maxSize(10240)
+                                    ->helperText('Optional DOCX file, maximum 10 MB.')
+                                    ->columnSpanFull(),
+                            ])
+                            ->columns(2)
+                            ->columnSpanFull()
+                            ->visible(fn (?Paper $record): bool => $record !== null
+                                && (bool) $record->correction_enabled
+                                && (auth()->user()?->isAuthor() ?? false)),
+                        Section::make('Correction history')
+                            ->description('Saved author correction submissions.')
+                            ->icon('heroicon-o-clock')
+                            ->schema([
+                                Forms\Components\Repeater::make('corrections')
+                                    ->relationship()
+                                    ->hiddenLabel()
+                                    ->disabled()
+                                    ->addable(false)
+                                    ->deletable(false)
+                                    ->reorderable(false)
+                                    ->schema([
+                                        TextEntry::make('submitted_at')
+                                            ->label('Submitted')
+                                            ->state(fn (?PaperCorrection $record): string => $record?->submitted_at?->format('M j, Y, g:i A') ?? 'Unknown'),
+                                        TextEntry::make('title')
+                                            ->label('Title')
+                                            ->state(fn (?PaperCorrection $record): string => $record?->title ?: 'Not provided'),
+                                        TextEntry::make('track')
+                                            ->label('Track')
+                                            ->state(fn (?PaperCorrection $record): string => $record?->track ?: 'Not provided'),
+                                        TextEntry::make('submitted_pdf')
+                                            ->label('PDF')
+                                            ->state(fn (?PaperCorrection $record): string => filled($record?->file_path)
+                                                ? basename($record->file_path)
+                                                : 'No file'),
+                                    ])
+                                    ->columns(4)
+                                    ->columnSpanFull(),
+                            ])
+                            ->columnSpanFull()
+                            ->visible(fn (?Paper $record): bool => $record !== null
+                                && $record->corrections()->exists()
+                                && ((auth()->user()?->isAdmin() ?? false)
+                                    || (auth()->user()?->isAuthor() ?? false))),
                     ])
                     ->columns(2),
                 Section::make('Editorial status and reviewers')
@@ -255,6 +354,12 @@ class PaperResource extends Resource
                             ])
                             ->required()
                             ->disabled($disableForAuthorEdit),
+                        Forms\Components\Toggle::make('correction_enabled')
+                            ->label('Allow author corrections')
+                            ->helperText('When enabled, the author can submit corrected paper details and files.')
+                            ->default(false)
+                            ->inline(false)
+                            ->visible(fn (): bool => auth()->user()?->isAdmin() ?? false),
                         Forms\Components\Repeater::make('reviews')
                             ->relationship()
                             ->label('Reviewer assignments')

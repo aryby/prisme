@@ -5,6 +5,7 @@ namespace App\Filament\Resources\PaperResource\Pages;
 use App\Filament\Resources\PaperResource;
 use App\Mail\AdminUserMessage;
 use App\Mail\PaperCertificate;
+use App\Models\PaperCorrection;
 use App\Models\UserEmailMessage;
 use Filament\Actions\Action;
 use Filament\Forms;
@@ -177,16 +178,63 @@ class EditPaper extends EditRecord
     protected function mutateFormDataBeforeSave(array $data): array
     {
         if (auth()->user()?->isAdmin()) {
-            return array_intersect_key($data, array_flip(['status']));
+            return array_intersect_key($data, array_flip(['status', 'correction_enabled']));
         }
 
         if (auth()->user()?->isAuthor() && ! auth()->user()?->isAdmin()) {
-            return array_intersect_key($data, array_flip([
+            $legacyData = array_intersect_key($data, array_flip([
                 'title',
                 'affiliation',
                 'country',
                 'phone',
             ]));
+
+            if (! isset($this->record) || ! $this->record->correction_enabled) {
+                return $legacyData;
+            }
+
+            $correctionPdf = $data['correction_paper_upload'] ?? null;
+            $correctionDocx = $data['correction_paper_docx_upload'] ?? null;
+
+            $updatedData = [
+                'title' => $data['title'] ?? $this->record->title,
+                'track' => $data['correction_track'] ?? $this->record->track,
+                'submission_option' => $data['correction_submission_option'] ?? $this->record->submission_option,
+                'abstract' => $data['correction_abstract'] ?? $this->record->abstract,
+                'keywords' => $data['correction_keywords'] ?? $this->record->keywords,
+                'affiliation' => $data['correction_affiliation'] ?? $this->record->affiliation,
+                'country' => $data['correction_country'] ?? $this->record->country,
+                'phone' => $data['correction_phone'] ?? $this->record->phone,
+            ];
+
+            if (filled($correctionPdf)) {
+                $updatedData['file_path'] = $correctionPdf;
+                $updatedData['file_disk'] = 'local';
+            }
+            if (filled($correctionDocx)) {
+                $updatedData['docx_file_path'] = $correctionDocx;
+                $updatedData['docx_file_disk'] = 'local';
+            }
+
+            PaperCorrection::create([
+                'paper_id' => $this->record->id,
+                'submitted_by' => auth()->id(),
+                'title' => $updatedData['title'],
+                'abstract' => $updatedData['abstract'],
+                'keywords' => $updatedData['keywords'],
+                'track' => $updatedData['track'],
+                'submission_option' => $updatedData['submission_option'],
+                'affiliation' => $updatedData['affiliation'],
+                'country' => $updatedData['country'],
+                'phone' => $updatedData['phone'],
+                'file_path' => $updatedData['file_path'] ?? $this->record->file_path,
+                'file_disk' => $updatedData['file_disk'] ?? $this->record->file_disk,
+                'docx_file_path' => $updatedData['docx_file_path'] ?? $this->record->docx_file_path,
+                'docx_file_disk' => $updatedData['docx_file_disk'] ?? $this->record->docx_file_disk,
+                'submitted_at' => now(),
+            ]);
+
+            return $updatedData;
         }
 
         if (filled($data['paper_upload'] ?? null)) {
