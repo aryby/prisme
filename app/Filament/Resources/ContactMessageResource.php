@@ -17,6 +17,7 @@ use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Filament\Forms\Components\RichEditor;
 
 class ContactMessageResource extends Resource
 {
@@ -57,8 +58,7 @@ class ContactMessageResource extends Resource
                             ->disabled()
                             ->dehydrated(false)
                             ->columnSpanFull(),
-                        Forms\Components\Textarea::make('message')
-                            ->rows(8)
+                        RichEditor::make('message')
                             ->disabled()
                             ->dehydrated(false)
                             ->columnSpanFull(),
@@ -66,9 +66,9 @@ class ContactMessageResource extends Resource
                     ->columns(2),
                 Section::make('Admin response')
                     ->schema([
-                        Forms\Components\Textarea::make('response')
+                        RichEditor::make('response')
                             ->label('Response to contact')
-                            ->rows(8)
+                            ->columnSpanFull()
                             ->helperText('Saving a new or edited response sends it to the contact email.')
                             ->columnSpanFull(),
                         Forms\Components\Placeholder::make('responded_at')
@@ -97,6 +97,7 @@ class ContactMessageResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->defaultSort('created_at', 'desc')
             ->columns([
                 Tables\Columns\TextColumn::make('name')
                     ->searchable()

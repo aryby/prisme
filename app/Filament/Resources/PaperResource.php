@@ -31,6 +31,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\HtmlString;
 use Livewire\Component;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Filament\Forms\Components\RichEditor;
 
 class PaperResource extends Resource
 {
@@ -323,10 +324,9 @@ class PaperResource extends Resource
                     ->description(
                         fn (Paper $record): string => $record->author?->email ?? ''
                         )
-                    // send email to author from table action is only visible if the author has an email address, so we can safely assume that if the author name is displayed, the email address is also present
-
                     ->label('Author')
-                    ->sortable(),
+                    ->sortable()
+                    ->searchable(),
                 Tables\Columns\TextColumn::make('track')
                     ->sortable(),
                 Tables\Columns\TextColumn::make('reviewer_decision')
@@ -357,6 +357,7 @@ class PaperResource extends Resource
                     ->formatStateUsing(fn (string $state): string => ucfirst(str_replace('_', ' ', $state))),
                 Tables\Columns\TextColumn::make('submitted_at')
                     ->label('Submitted')
+                    ->sortable()
                     ->dateTime(),
             ])
             ->filters([
@@ -400,9 +401,8 @@ class PaperResource extends Resource
                         Forms\Components\TextInput::make('subject')
                             ->required()
                             ->maxLength(255),
-                        Forms\Components\Textarea::make('message')
+                        RichEditor::make('message')
                             ->required()
-                            ->rows(8)
                             ->maxLength(10000),
                     ])
                     ->action(function (Paper $record, array $data): void {
@@ -470,9 +470,9 @@ class PaperResource extends Resource
                         Forms\Components\TextInput::make('subject')
                             ->required()
                             ->maxLength(255),
-                        Forms\Components\Textarea::make('message')
+                        RichEditor::make('message')
                             ->required()
-                            ->rows(8)
+                            ->columnSpanFull()
                             ->maxLength(10000),
                     ])
                     ->action(function (EloquentCollection $records, array $data): void {

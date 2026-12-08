@@ -6,10 +6,17 @@ use App\Filament\Resources\ContactMessageResource;
 use App\Mail\ContactMessageResponse as ContactMessageResponseMail;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Support\Facades\Mail;
+use Filament\Actions\Action;
 
 class EditContactMessage extends EditRecord
 {
     protected static string $resource = ContactMessageResource::class;
+
+    protected function getSaveFormAction(): Action
+    {
+        return parent::getSaveFormAction()
+            ->label('Send response');
+    }
 
     protected function afterFill(): void
     {

@@ -13,6 +13,7 @@ use Filament\Resources\Pages\EditRecord;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
+use Filament\Forms\Components\RichEditor;
 
 class EditPaper extends EditRecord
 {
@@ -35,9 +36,8 @@ class EditPaper extends EditRecord
                     Forms\Components\TextInput::make('subject')
                         ->required()
                         ->maxLength(255),
-                    Forms\Components\Textarea::make('message')
+                    RichEditor::make('message')
                         ->required()
-                        ->rows(8)
                         ->maxLength(10000),
                 ])
                 ->action(function (array $data): void {
@@ -73,10 +73,9 @@ class EditPaper extends EditRecord
                         ->default('Your PRISME 2026 certificate')
                         ->required()
                         ->maxLength(255),
-                    Forms\Components\Textarea::make('email_message')
+                    RichEditor::make('email_message')
                         ->label('Email message')
                         ->default("Please find your PRISME 2026 certificate attached.\n\nYou can also download it from your author dashboard.\n\nBest regards,\nSiprisme Conference Team")
-                        ->rows(8)
                         ->required()
                         ->maxLength(10000)
                         ->columnSpanFull(),
