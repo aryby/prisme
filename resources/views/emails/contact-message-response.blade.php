@@ -6,7 +6,7 @@
 <p>{{ $contactMessage->message }}</p>
 
 <p><strong>Our response:</strong></p>
-<p>{!! nl2br(e($contactMessage->response)) !!}</p>
+<div>{!! $contactMessage->response !!}</div>
 
 <p>Best regards,<br>
 SIPRISME 2026 Organizing Committee</p>

@@ -404,12 +404,22 @@ class PaperResource extends Resource
                         RichEditor::make('message')
                             ->required()
                             ->maxLength(10000),
+                        Forms\Components\FileUpload::make('attachments')
+                            ->label('Attachments')
+                            ->multiple()
+                            ->maxFiles(5)
+                            ->maxSize(10240)
+                            ->acceptedFileTypes(['application/pdf', 'image/jpeg', 'image/png', 'image/webp'])
+                            ->storeFiles(false)
+                            ->helperText('PDF, JPEG, PNG or WebP; up to 5 files, 10 MB each.')
+                            ->columnSpanFull(),
                     ])
                     ->action(function (Paper $record, array $data): void {
                         self::sendEmailToAuthor(
                             $record->author,
                             $data['subject'],
                             $data['message'],
+                            $data['attachments'] ?? [],
                         );
 
                         Notification::make()
@@ -474,6 +484,15 @@ class PaperResource extends Resource
                             ->required()
                             ->columnSpanFull()
                             ->maxLength(10000),
+                        Forms\Components\FileUpload::make('attachments')
+                            ->label('Attachments')
+                            ->multiple()
+                            ->maxFiles(5)
+                            ->maxSize(10240)
+                            ->acceptedFileTypes(['application/pdf', 'image/jpeg', 'image/png', 'image/webp'])
+                            ->storeFiles(false)
+                            ->helperText('PDF, JPEG, PNG or WebP; up to 5 files, 10 MB each.')
+                            ->columnSpanFull(),
                     ])
                     ->action(function (EloquentCollection $records, array $data): void {
                         $authors = $records
@@ -483,7 +502,12 @@ class PaperResource extends Resource
                             ->unique('id');
 
                         foreach ($authors as $author) {
-                            self::sendEmailToAuthor($author, $data['subject'], $data['message']);
+                            self::sendEmailToAuthor(
+                                $author,
+                                $data['subject'],
+                                $data['message'],
+                                $data['attachments'] ?? [],
+                            );
                         }
 
                         Notification::make()
@@ -497,10 +521,21 @@ class PaperResource extends Resource
             ]);
     }
 
-    private static function sendEmailToAuthor(User $author, string $subject, string $message): void
+    private static function sendEmailToAuthor(
+        User $author,
+        string $subject,
+        string $message,
+        array $attachments = [],
+    ): void
     {
         Mail::to($author->email)->send(
-            new AdminUserMessage($author, $subject, $message),
+            new AdminUserMessage(
+                $author,
+                $subject,
+                $message,
+                messageIsHtml: true,
+                emailAttachments: $attachments,
+            ),
         );
 
         UserEmailMessage::create([

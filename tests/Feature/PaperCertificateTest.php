@@ -64,6 +64,26 @@ class PaperCertificateTest extends TestCase
         });
     }
 
+    public function test_certificate_email_renders_rich_editor_html(): void
+    {
+        Storage::fake('local');
+        $author = User::factory()->create(['role' => 'author']);
+        $certificatePath = 'certificates/render-test.pdf';
+        Storage::disk('local')->put($certificatePath, "%PDF-1.4\n");
+        $paper = $this->createPaper($author, ['certificate_path' => $certificatePath]);
+
+        $html = (new PaperCertificate(
+            $paper,
+            'Certificate',
+            '<p>Congratulations <strong>on your achievement</strong>.</p>',
+        ))->render();
+
+        $this->assertStringContainsString(
+            '<p>Congratulations <strong>on your achievement</strong>.</p>',
+            $html,
+        );
+    }
+
     public function test_author_can_download_own_certificate_but_not_another_authors(): void
     {
         Storage::fake('local');

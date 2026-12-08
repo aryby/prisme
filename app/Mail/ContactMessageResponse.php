@@ -3,10 +3,15 @@
 namespace App\Mail;
 
 use App\Models\ContactMessage;
+use Illuminate\Http\UploadedFile;
 
 class ContactMessageResponse extends TrackedMailable
 {
-    public function __construct(public ContactMessage $contactMessage) {}
+    /** @param list<UploadedFile> $emailAttachments */
+    public function __construct(
+        public ContactMessage $contactMessage,
+        public array $emailAttachments = [],
+    ) {}
 
     public function build(): self
     {
@@ -15,6 +20,7 @@ class ContactMessageResponse extends TrackedMailable
             ->subject('Response to your PRISME 2026 message: '.$this->contactMessage->subject)
             ->view('emails.contact-message-response', [
                 'contactMessage' => $this->contactMessage,
-            ]);
+            ])
+            ->attachUploadedFiles($this->emailAttachments);
     }
 }

@@ -3,14 +3,17 @@
 namespace App\Mail;
 
 use App\Models\Paper;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Str;
 
 class PaperCertificate extends TrackedMailable
 {
+    /** @param list<UploadedFile> $emailAttachments */
     public function __construct(
         public Paper $paper,
         public string $emailSubject,
         public string $emailMessage,
+        public array $emailAttachments = [],
     ) {}
 
     public function build(): self
@@ -28,6 +31,7 @@ class PaperCertificate extends TrackedMailable
                 $this->paper->certificate_path,
                 'PRISME-2026-Certificate-'.Str::slug($this->paper->author->name).'.pdf',
                 ['mime' => 'application/pdf'],
-            );
+            )
+            ->attachUploadedFiles($this->emailAttachments);
     }
 }

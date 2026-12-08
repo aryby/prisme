@@ -7,6 +7,7 @@ use App\Mail\ContactMessageResponse;
 use App\Models\ContactMessage;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Mail;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -41,6 +42,7 @@ class ContactMessageTest extends TestCase
         Mail::fake();
 
         $admin = User::factory()->create(['role' => 'admin']);
+        $attachment = UploadedFile::fake()->createWithContent('schedule.pdf', "%PDF-1.4\n");
         $message = ContactMessage::create([
             'name' => 'Sam Visitor',
             'email' => 'sam@example.com',
@@ -55,26 +57,32 @@ class ContactMessageTest extends TestCase
 
         Livewire::actingAs($admin)
             ->test(EditContactMessage::class, ['record' => $message->getRouteKey()])
-            ->fillForm(['response' => 'The event starts at 9:00 AM.'])
+            ->fillForm([
+                'response' => '<p>The event <strong>starts</strong> at 9:00 AM.</p>',
+                'email_attachments' => [$attachment],
+            ])
             ->call('save')
             ->assertHasNoFormErrors();
 
         $message->refresh();
-        $this->assertSame('The event starts at 9:00 AM.', $message->response);
+        $this->assertSame('<p>The event <strong>starts</strong> at 9:00 AM.</p>', $message->response);
         $this->assertSame($message->response, $message->sent_response);
         $this->assertNotNull($message->responded_at);
         $this->assertNotNull($message->read_at);
         $this->assertSame('responded', $message->status);
 
-        Mail::assertSent(ContactMessageResponse::class, function (ContactMessageResponse $mail): bool {
+        Mail::assertSent(ContactMessageResponse::class, function (ContactMessageResponse $mail) use ($attachment): bool {
+            $mail->build();
+
             return $mail->hasTo('sam@example.com')
-                && $mail->contactMessage->response === 'The event starts at 9:00 AM.'
-                && str_contains($mail->render(), 'The event starts at 9:00 AM.');
+                && $mail->contactMessage->response === '<p>The event <strong>starts</strong> at 9:00 AM.</p>'
+                && str_contains($mail->render(), '<p>The event <strong>starts</strong> at 9:00 AM.</p>')
+                && $mail->hasAttachedData($attachment->getContent(), 'schedule.pdf', ['mime' => 'application/pdf']);
         });
 
         Livewire::actingAs($admin)
             ->test(EditContactMessage::class, ['record' => $message->getRouteKey()])
-            ->fillForm(['response' => 'The event starts at 9:00 AM.'])
+            ->fillForm(['response' => '<p>The event <strong>starts</strong> at 9:00 AM.</p>'])
             ->call('save')
             ->assertHasNoFormErrors();
 

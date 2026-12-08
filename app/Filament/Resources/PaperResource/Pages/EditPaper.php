@@ -39,12 +39,27 @@ class EditPaper extends EditRecord
                     RichEditor::make('message')
                         ->required()
                         ->maxLength(10000),
+                    Forms\Components\FileUpload::make('attachments')
+                        ->label('Attachments')
+                        ->multiple()
+                        ->maxFiles(5)
+                        ->maxSize(10240)
+                        ->acceptedFileTypes(['application/pdf', 'image/jpeg', 'image/png', 'image/webp'])
+                        ->storeFiles(false)
+                        ->helperText('PDF, JPEG, PNG or WebP; up to 5 files, 10 MB each.')
+                        ->columnSpanFull(),
                 ])
                 ->action(function (array $data): void {
                     $recipientEmail = $this->record->author->email;
 
                     Mail::to($recipientEmail)->send(
-                        new AdminUserMessage($this->record->author, $data['subject'], $data['message']),
+                        new AdminUserMessage(
+                            $this->record->author,
+                            $data['subject'],
+                            $data['message'],
+                            messageIsHtml: true,
+                            emailAttachments: $data['attachments'] ?? [],
+                        ),
                     );
 
                     UserEmailMessage::create([
@@ -87,6 +102,15 @@ class EditPaper extends EditRecord
                         ->maxSize(10240)
                         ->required()
                         ->helperText('PDF only, maximum 10 MB. The certificate will be emailed to the paper author and made available in their dashboard.'),
+                    Forms\Components\FileUpload::make('attachments')
+                        ->label('Additional attachments')
+                        ->multiple()
+                        ->maxFiles(5)
+                        ->maxSize(10240)
+                        ->acceptedFileTypes(['application/pdf', 'image/jpeg', 'image/png', 'image/webp'])
+                        ->storeFiles(false)
+                        ->helperText('PDF, JPEG, PNG or WebP; up to 5 files, 10 MB each.')
+                        ->columnSpanFull(),
                 ])
                 ->action(function (array $data): void {
                     $certificatePath = $data['certificate'];
@@ -106,6 +130,7 @@ class EditPaper extends EditRecord
                             $this->record->refresh(),
                             $data['email_subject'],
                             $data['email_message'],
+                            emailAttachments: $data['attachments'] ?? [],
                         ));
 
                     $this->record->update([

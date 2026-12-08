@@ -71,6 +71,15 @@ class ContactMessageResource extends Resource
                             ->columnSpanFull()
                             ->helperText('Saving a new or edited response sends it to the contact email.')
                             ->columnSpanFull(),
+                        Forms\Components\FileUpload::make('email_attachments')
+                            ->label('Attachments')
+                            ->multiple()
+                            ->maxFiles(5)
+                            ->maxSize(10240)
+                            ->acceptedFileTypes(['application/pdf', 'image/jpeg', 'image/png', 'image/webp'])
+                            ->storeFiles(false)
+                            ->helperText('PDF, JPEG, PNG or WebP; up to 5 files, 10 MB each.')
+                            ->columnSpanFull(),
                         Forms\Components\Placeholder::make('responded_at')
                             ->label('Last response sent')
                             ->content(fn (?ContactMessage $record): string => $record?->responded_at?->toDayDateTimeString()

@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Models\UserEmailMessage;
 use Backstage\Mails\Laravel\Models\Mail as LoggedMail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Mail;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -34,6 +35,28 @@ class PaperAuthorEmailTest extends TestCase
 
         $this->assertStringContainsString('Kind regards,<br', $html);
         $this->assertStringContainsString('Alex Smith', $html);
+    }
+
+    public function test_paper_rich_editor_email_renders_html_and_plain_text_emails_remain_escaped(): void
+    {
+        $author = User::factory()->create(['role' => 'author']);
+
+        $richHtml = (new AdminUserMessage(
+            $author,
+            'Paper update',
+            '<p>Review <strong>complete</strong>.</p>',
+            messageIsHtml: true,
+        ))->render();
+
+        $plainText = (new AdminUserMessage(
+            $author,
+            'Account update',
+            '<script>alert("no")</script>',
+        ))->render();
+
+        $this->assertStringContainsString('<p>Review <strong>complete</strong>.</p>', $richHtml);
+        $this->assertStringContainsString('&lt;script&gt;', $plainText);
+        $this->assertStringNotContainsString('<script>', $plainText);
     }
 
     public function test_admin_author_emails_are_logged_as_sent(): void
@@ -61,6 +84,7 @@ class PaperAuthorEmailTest extends TestCase
         $admin = User::factory()->create(['role' => 'admin']);
         $author = User::factory()->create(['role' => 'author']);
         $paper = $this->createPaper($author);
+        $image = UploadedFile::fake()->image('diagram.png');
 
         Livewire::actingAs($admin)
             ->test(ListPapers::class)
@@ -71,20 +95,27 @@ class PaperAuthorEmailTest extends TestCase
             ->fillForm([
                 'subject' => 'Paper update',
                 'message' => 'There is an update about your paper.',
+                'attachments' => [$image],
             ])
             ->callMountedTableAction()
             ->assertHasNoActionErrors();
 
-        Mail::assertSent(AdminUserMessage::class, fn (AdminUserMessage $mail): bool => $mail->hasTo($author->email)
-            && $mail->messageSubject === 'Paper update'
-            && $mail->messageBody === 'There is an update about your paper.');
+        Mail::assertSent(AdminUserMessage::class, function (AdminUserMessage $mail) use ($author, $image): bool {
+            $mail->build();
+
+            return $mail->hasTo($author->email)
+                && $mail->messageSubject === 'Paper update'
+                && $mail->messageBody === '<p>There is an update about your paper.</p>'
+                && $mail->messageIsHtml
+                && $mail->hasAttachedData($image->getContent(), 'diagram.png', ['mime' => 'image/png']);
+        });
 
         $this->assertDatabaseHas('user_email_messages', [
             'user_id' => $author->id,
             'sent_by' => $admin->id,
             'recipient_email' => $author->email,
             'subject' => 'Paper update',
-            'body' => 'There is an update about your paper.',
+            'body' => '<p>There is an update about your paper.</p>',
         ]);
     }
 
@@ -119,14 +150,14 @@ class PaperAuthorEmailTest extends TestCase
             'sent_by' => $admin->id,
             'recipient_email' => $firstAuthor->email,
             'subject' => 'Bulk update',
-            'body' => 'An update for selected authors.',
+            'body' => '<p>An update for selected authors.</p>',
         ]);
         $this->assertDatabaseHas('user_email_messages', [
             'user_id' => $secondAuthor->id,
             'sent_by' => $admin->id,
             'recipient_email' => $secondAuthor->email,
             'subject' => 'Bulk update',
-            'body' => 'An update for selected authors.',
+            'body' => '<p>An update for selected authors.</p>',
         ]);
     }
 
