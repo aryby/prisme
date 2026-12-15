@@ -29,6 +29,8 @@ class CreateUser extends CreateRecord
             throw new \LogicException('A password was not generated for the new user.');
         }
 
+        $this->record->syncLegacyRoleFromShield();
+
         Mail::to($this->record->email)->send(
             new UserAccountCreated($this->record, $this->generatedPassword),
         );

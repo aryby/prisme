@@ -3,7 +3,12 @@
 namespace App\Providers\Filament;
 
 use App\Filament\Pages\EditProfile;
+use App\Filament\Widgets\AdminOverviewWidget;
+use App\Filament\Widgets\RecentPapersWidget;
+use App\Filament\Widgets\RecentUsersWidget;
+use App\Filament\Widgets\SubmissionSettingsWidget;
 use Backstage\Mails\MailsPlugin;
+use BezhanSalleh\FilamentShield\FilamentShieldPlugin;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -44,6 +49,11 @@ class AdminPanelProvider extends PanelProvider
                 'danger' => Color::Rose,
             ])
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')
+            ->plugin(
+                FilamentShieldPlugin::make()
+                    ->navigationGroup('System Management')
+                    ->navigationLabel('Manage Roles'),
+            )
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\Filament\Pages')
             ->pages([
                 Dashboard::class,
@@ -58,10 +68,10 @@ class AdminPanelProvider extends PanelProvider
             ])
             ->widgets([
                 // AccountWidget::class,
-                \App\Filament\Widgets\SubmissionSettingsWidget::class,
-                \App\Filament\Widgets\AdminOverviewWidget::class,
-                \App\Filament\Widgets\RecentPapersWidget::class,
-                 \App\Filament\Widgets\RecentUsersWidget::class,
+                SubmissionSettingsWidget::class,
+                AdminOverviewWidget::class,
+                RecentPapersWidget::class,
+                RecentUsersWidget::class,
             ])
             ->middleware([
                 EncryptCookies::class,

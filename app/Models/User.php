@@ -13,11 +13,42 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\Mail;
+use Spatie\Permission\Traits\HasRoles;
 
 class User extends Authenticatable implements FilamentUser, MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable;
+    use HasFactory, HasRoles, Notifiable;
+
+    protected static function booted(): void
+    {
+        static::created(function (self $user): void {
+            $user->syncShieldRole();
+        });
+
+        static::updated(function (self $user): void {
+            if ($user->wasChanged('role')) {
+                $user->syncShieldRole();
+            }
+        });
+    }
+
+    protected function syncShieldRole(): void
+    {
+        $role = Role::findOrCreate($this->role, $this->getDefaultGuardName());
+        $this->syncRoles($role);
+    }
+
+    public function syncLegacyRoleFromShield(): void
+    {
+        $role = $this->roles()
+            ->where('guard_name', $this->getDefaultGuardName())
+            ->sole();
+
+        if ($this->role !== $role->name) {
+            $this->forceFill(['role' => $role->name])->save();
+        }
+    }
 
     /**
      * The attributes that are mass assignable.
@@ -31,6 +62,10 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail
         'role',
         'status',
         'is_active',
+    ];
+
+    protected $attributes = [
+        'role' => 'author',
     ];
 
     /**
@@ -74,11 +109,34 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail
 
     public function canAccessPanel(Panel $panel): bool
     {
-        return match ($panel->getId()) {
-            'admin' => $this->isAdmin(),
-            'author' => $this->isAuthor(),
-            'reviewer' => $this->isReviewer(),
-            default => false,
+        return $this->getAssignedPanel() === $panel->getId();
+    }
+
+    public function getAssignedPanel(): ?string
+    {
+        $roleNames = $this->roles()
+            ->where('guard_name', $this->getDefaultGuardName())
+            ->pluck('name');
+
+        foreach (['admin', 'reviewer', 'author'] as $roleName) {
+            if ($roleNames->contains($roleName)) {
+                return match ($roleName) {
+                    'admin' => 'admin',
+                    'reviewer' => 'reviewer',
+                    'author' => 'author',
+                };
+            }
+        }
+
+        if ($roleNames->isNotEmpty()) {
+            return 'admin';
+        }
+
+        return match ($this->role) {
+            'admin' => 'admin',
+            'author' => 'author',
+            'reviewer' => 'reviewer',
+            default => null,
         };
     }
 

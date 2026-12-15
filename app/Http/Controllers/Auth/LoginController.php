@@ -43,25 +43,18 @@ class LoginController extends Controller
             return redirect()->intended('/');
         }
 
-        if ($user->isAdmin()) {
-            return redirect()->intended($this->panelRoute('admin', '/admin'));
-        }
-
-        if ($user->isAuthor()) {
-            return redirect()->intended($this->panelRoute('author', '/author/dashboard'));
-        }
-
-        if ($user->isReviewer()) {
-            return redirect()->intended($this->panelRoute('reviewer', '/reviewer/dashboard'));
-        }
-
-        return redirect()->intended('/');
+        return match ($user->getAssignedPanel()) {
+            'admin' => redirect()->intended($this->panelRoute('admin', '/admin')),
+            'author' => redirect()->intended($this->panelRoute('author', '/author/dashboard')),
+            'reviewer' => redirect()->intended($this->panelRoute('reviewer', '/reviewer/dashboard')),
+            default => redirect()->intended('/'),
+        };
     }
 
     protected function panelRoute(string $panelId, string $fallback): string
     {
         try {
-            return route('filament.' . $panelId . '.pages.dashboard');
+            return route('filament.'.$panelId.'.pages.dashboard');
         } catch (\Throwable $e) {
             return $fallback;
         }

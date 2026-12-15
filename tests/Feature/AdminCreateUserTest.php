@@ -7,7 +7,9 @@ use App\Filament\Resources\UserResource\Pages\EditUser;
 use App\Filament\Resources\UserResource\Pages\ListUsers;
 use App\Mail\AdminUserMessage;
 use App\Mail\UserAccountCreated;
+use App\Models\Role;
 use App\Models\User;
+use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Livewire\Livewire;
@@ -30,7 +32,7 @@ class AdminCreateUserTest extends TestCase
             ->fillForm([
                 'name' => 'New Reviewer',
                 'email' => 'reviewer@example.com',
-                'role' => 'reviewer',
+                'roles' => (string) Role::findByName('reviewer')->getKey(),
                 'status' => 'active',
                 'is_active' => true,
             ])
@@ -41,6 +43,8 @@ class AdminCreateUserTest extends TestCase
 
         $this->assertNotEmpty($user->password);
         $this->assertNotSame('password', $user->password);
+        $this->assertSame('reviewer', $user->role);
+        $this->assertTrue($user->hasRole('reviewer'));
 
         Mail::assertSent(UserAccountCreated::class, function (UserAccountCreated $mail) use ($user): bool {
             $content = $mail->render();
@@ -124,5 +128,59 @@ class AdminCreateUserTest extends TestCase
             ->filterTable('role', 'author')
             ->assertCanSeeTableRecords([$author])
             ->assertCanNotSeeTableRecords([$reviewer]);
+    }
+
+    public function test_admin_can_change_a_users_shield_role_from_the_edit_form(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $user = User::factory()->create(['role' => 'author']);
+        $reviewerRole = Role::findByName('reviewer');
+
+        Livewire::actingAs($admin)
+            ->test(EditUser::class, ['record' => $user->getRouteKey()])
+            ->fillForm([
+                'name' => $user->name,
+                'email' => $user->email,
+                'roles' => (string) $reviewerRole->getKey(),
+                'status' => $user->status,
+                'is_active' => $user->is_active,
+            ])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $user->refresh();
+
+        $this->assertSame('reviewer', $user->role);
+        $this->assertTrue($user->hasRole('reviewer'));
+        $this->assertFalse($user->hasRole('author'));
+        $this->assertTrue($user->canAccessPanel(Filament::getPanel('reviewer')));
+    }
+
+    public function test_admin_can_assign_a_role_created_in_shield(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $user = User::factory()->create(['role' => 'author']);
+        $customRole = Role::create([
+            'name' => 'aaaatest',
+            'guard_name' => 'web',
+        ]);
+
+        Livewire::actingAs($admin)
+            ->test(EditUser::class, ['record' => $user->getRouteKey()])
+            ->fillForm([
+                'name' => $user->name,
+                'email' => $user->email,
+                'roles' => (string) $customRole->getKey(),
+                'status' => $user->status,
+                'is_active' => $user->is_active,
+            ])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $user->refresh();
+
+        $this->assertSame('aaaatest', $user->role);
+        $this->assertTrue($user->hasRole('aaaatest'));
+        $this->assertFalse($user->hasRole('author'));
     }
 }

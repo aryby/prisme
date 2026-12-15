@@ -17,23 +17,26 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
+        $this->call(ShieldPermissionsSeeder::class);
         $this->call(ImportantDateSeeder::class);
         $this->call(CommitteePageSeeder::class);
         $this->call(SiteAppearanceSeeder::class);
 
         $admin = User::factory()->create([
             'name' => 'Symposium Admin',
-            'email' => 'admin@siprisme.test',
+            'email' => 'admin@siprisme.org',
             'role' => 'admin',
             'status' => 'active',
             'is_active' => true,
         ]);
+        $admin->syncRoles($admin->role);
 
         $authors = User::factory()->count(5)->create([
             'role' => 'author',
             'status' => 'active',
             'is_active' => true,
         ]);
+        $authors->each(fn (User $author) => $author->syncRoles($author->role));
 
         $papers = [
             ['title' => 'AI Governance for Smart Cities', 'status' => 'accepted', 'track' => 'AI & Data Science'],

@@ -2,9 +2,11 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Resources\Concerns\HasShieldResourcePermissions;
 use App\Filament\Resources\UserResource\Pages\CreateUser;
 use App\Filament\Resources\UserResource\Pages\EditUser;
 use App\Filament\Resources\UserResource\Pages\ListUsers;
+use App\Models\Role;
 use App\Models\User;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -14,10 +16,13 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\HtmlString;
 
 class UserResource extends Resource
 {
+    use HasShieldResourcePermissions;
+
     protected static ?string $model = User::class;
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-user-group';
@@ -44,12 +49,21 @@ class UserResource extends Resource
                             ->content('A secure password will be generated and emailed to the user.')
                             ->visibleOn('create')
                             ->columnSpanFull(),
-                        Forms\Components\Select::make('role')
-                            ->options([
-                                'admin' => 'Admin',
-                                'author' => 'Author',
-                                'reviewer' => 'Reviewer',
-                            ])
+                        Forms\Components\Select::make('roles')
+                            ->label('Role')
+                            ->relationship(
+                                'roles',
+                                'name',
+                                modifyQueryUsing: fn (Builder $query): Builder => $query
+                                    ->where('guard_name', auth()->getDefaultDriver())
+                                    ->when(
+                                        ! (auth()->user()?->isAdmin() ?? false),
+                                        fn (Builder $query): Builder => $query->where('name', '!=', 'admin'),
+                                    ),
+                            )
+                            ->getOptionLabelFromRecordUsing(fn ($record): string => ucfirst($record->name))
+                            ->searchable()
+                            ->preload()
                             ->required(),
                         Forms\Components\Select::make('status')
                             ->options([
@@ -116,11 +130,11 @@ class UserResource extends Resource
             ->filters([
                 Tables\Filters\SelectFilter::make('role')
                     ->label('Filter by role')
-                    ->options([
-                        'admin' => 'Admin',
-                        'author' => 'Author',
-                        'reviewer' => 'Reviewer',
-                    ]),
+                    ->options(fn (): array => Role::query()
+                        ->where('guard_name', auth()->getDefaultDriver())
+                        ->pluck('name', 'name')
+                        ->map(fn (string $name): string => ucfirst($name))
+                        ->all()),
                 Tables\Filters\SelectFilter::make('status')
                     ->options([
                         'active' => 'Active',
