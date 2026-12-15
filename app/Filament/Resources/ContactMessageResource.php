@@ -8,6 +8,7 @@ use App\Models\ContactMessage;
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\EditAction;
+use Filament\Actions\DeleteAction;
 use Filament\Forms;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
@@ -188,6 +189,15 @@ class ContactMessageResource extends Resource
                                 ->send();
                         })
                         ->deselectRecordsAfterCompletion(),
+                    // delect selected messages
+                    BulkAction::make('delete')
+                        ->label('Delete')
+                        ->icon('heroicon-o-trash')
+                        ->action(function (Collection $records): void {
+                            $records->each(fn (ContactMessage $record) => $record->delete());
+                        })
+                        ->requiresConfirmation()
+                        ->color('danger'),
                 ]),
             ])
             ->recordUrl(fn (ContactMessage $record): string => static::getUrl('edit', ['record' => $record]));
