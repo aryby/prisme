@@ -12,6 +12,26 @@
         <div class="well">
             {!! str(\App\Models\PageContent::text('program.page'))->sanitizeHtml() !!}
         </div>
+
+        @if ($programDocuments->isNotEmpty())
+            <div class="titleborder">
+                <div>Downloads</div>
+            </div>
+            <div class="well">
+                <ul class="program-downloads">
+                    @foreach ($programDocuments as $document)
+                        <li>
+                            <a href="{{ route('program.documents.download', $document) }}" download>
+                                {{ $document->title }}
+                                @if ($document->extension)
+                                    <span class="label">({{ $document->extension }})</span>
+                                @endif
+                            </a>
+                        </li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
     </div>
 </div>
 @endsection

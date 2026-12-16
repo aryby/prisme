@@ -3,8 +3,10 @@
 namespace Tests\Feature;
 
 use App\Filament\Pages\EditProgramPage;
+use App\Models\ProgramDocument;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -25,7 +27,8 @@ class ProgramPageTest extends TestCase
             ->get(EditProgramPage::getUrl())
             ->assertOk()
             ->assertSee('Program Page')
-            ->assertSee('Program content');
+            ->assertSee('Program content')
+            ->assertSee('Program files');
 
         Livewire::actingAs($admin)
             ->test(EditProgramPage::class)
@@ -66,5 +69,54 @@ class ProgramPageTest extends TestCase
         $this->actingAs($author)
             ->get(EditProgramPage::getUrl())
             ->assertForbidden();
+    }
+
+    public function test_public_program_page_lists_and_downloads_active_documents(): void
+    {
+        Storage::fake('public');
+        Storage::disk('public')->put('program-documents/program.pdf', 'pdf-content');
+        Storage::disk('public')->put('program-documents/draft.docx', 'docx-content');
+        Storage::disk('public')->put('program-documents/agenda.docx', 'valid-docx-content');
+
+        ProgramDocument::query()->create([
+            'title' => 'Official program',
+            'file_path' => 'program-documents/program.pdf',
+            'file_name' => 'SIPRISME-2026-program',
+            'sort_order' => 1,
+            'is_active' => true,
+        ]);
+        ProgramDocument::query()->create([
+            'title' => 'Draft program',
+            'file_path' => 'program-documents/draft.docx',
+            'file_name' => 'draft',
+            'sort_order' => 2,
+            'is_active' => false,
+        ]);
+        ProgramDocument::query()->create([
+            'title' => 'Download agenda',
+            'file_path' => 'program-documents/agenda.docx',
+            'file_name' => 'SIPRISME-agenda.pdf',
+            'sort_order' => 3,
+            'is_active' => true,
+        ]);
+
+        $this->get(route('program'))
+            ->assertOk()
+            ->assertSee('Official program')
+            ->assertDontSee('Draft program');
+
+        $document = ProgramDocument::query()->where('title', 'Official program')->firstOrFail();
+
+        $this->get(route('program.documents.download', $document))
+            ->assertOk()
+            ->assertDownload('SIPRISME-2026-program.pdf');
+
+        $docx = ProgramDocument::query()->where('title', 'Download agenda')->firstOrFail();
+
+        $this->get(route('program.documents.download', $docx))
+            ->assertOk()
+            ->assertDownload('SIPRISME-agenda.docx')
+            ->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')
+            ->assertStreamedContent('valid-docx-content');
     }
 }

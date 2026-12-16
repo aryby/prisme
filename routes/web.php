@@ -18,8 +18,10 @@ use App\Http\Controllers\Reviewer\PaperDownloadController;
 use App\Http\Controllers\Reviewer\DocxDownloadController as ReviewerDocxDownloadController;
 use App\Http\Controllers\SubmissionController;
 use App\Models\ImportantDate;
+use App\Models\ProgramDocument;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 
 // Placeholder controllers using single-action closures for simple static pages
 
@@ -46,7 +48,31 @@ Route::post('/contact', [ContactController::class, 'store'])
     ->middleware('throttle:5,1')
     ->name('contact.store');
 Route::view('/venue', 'venue')->name('venue');
-Route::view('/program', 'program')->name('program'); // Static view for program page :::
+Route::get('/program', function () {
+    return view('program', [
+        'programDocuments' => ProgramDocument::query()
+            ->where('is_active', true)
+            ->orderBy('sort_order')
+            ->orderBy('title')
+            ->get(),
+    ]);
+})->name('program');
+Route::get('/program/documents/{document}/download', function (ProgramDocument $document) {
+    abort_unless($document->is_active, 404);
+
+    if (! Storage::disk('public')->exists($document->file_path)) {
+        abort(404);
+    }
+
+    return Storage::disk('public')->download(
+        $document->file_path,
+        $document->download_file_name,
+        [
+            'Content-Type' => $document->mime_type,
+            'X-Content-Type-Options' => 'nosniff',
+        ],
+    );
+})->name('program.documents.download');
 
 // New navbar pages (placeholders for now)
 Route::view('/committees', 'committees')->name('committees');
