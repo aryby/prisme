@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Filament\Pages\EditProgramPage;
+use App\Models\PageContent;
 use App\Models\ProgramDocument;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -28,6 +29,7 @@ class ProgramPageTest extends TestCase
             ->assertOk()
             ->assertSee('Program Page')
             ->assertSee('Program content')
+            ->assertSee('Content display mode')
             ->assertSee('Program files');
 
         Livewire::actingAs($admin)
@@ -119,4 +121,36 @@ class ProgramPageTest extends TestCase
             ->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')
             ->assertStreamedContent('valid-docx-content');
     }
+
+    public function test_program_page_can_show_an_embedded_pdf_instead_of_rich_text(): void
+    {
+        Storage::fake('public');
+        Storage::disk('public')->put('program-content/program.pdf', '%PDF-1.7 program');
+
+        PageContent::query()->updateOrCreate(
+            ['key' => 'program.content-mode'],
+            ['label' => 'Program display mode', 'content' => 'pdf'],
+        );
+        PageContent::query()->updateOrCreate(
+            ['key' => 'program.pdf-file'],
+            ['label' => 'Program PDF', 'content' => 'program-content/program.pdf'],
+        );
+        PageContent::query()->updateOrCreate(
+            ['key' => 'program.page'],
+            ['label' => 'Program content', 'content' => '<p>Rich text should not be shown</p>'],
+        );
+
+        $this->get(route('program'))
+            ->assertOk()
+            ->assertSee('<iframe', false)
+            ->assertSee(route('program.pdf'), false)
+            ->assertDontSee('Rich text should not be shown');
+
+        $this->get(route('program.pdf'))
+            ->assertOk()
+            ->assertHeader('Content-Type', 'application/pdf')
+            ->assertHeader('Content-Disposition', 'inline; filename=program.pdf')
+            ->assertStreamedContent('%PDF-1.7 program');
+    }
+
 }

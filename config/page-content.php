@@ -317,6 +317,14 @@ return [
         'label' => 'Program — page content',
         'default' => '<h2>Coming Soon</h2><p>The SIPRISME 2026 symposium program will be available soon.</p>',
     ],
+    'program.content-mode' => [
+        'label' => 'Program — content display mode',
+        'default' => 'rich_text',
+    ],
+    'program.pdf-file' => [
+        'label' => 'Program — PDF file',
+        'default' => '',
+    ],
     'submission.modalities' => [
         'label' => 'Submission — modalities',
         'default' => 'Submission takes place in two stages: an abstract first, followed by the full paper after acceptance.',

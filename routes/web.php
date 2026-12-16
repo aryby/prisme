@@ -18,6 +18,7 @@ use App\Http\Controllers\Reviewer\PaperDownloadController;
 use App\Http\Controllers\Reviewer\DocxDownloadController as ReviewerDocxDownloadController;
 use App\Http\Controllers\SubmissionController;
 use App\Models\ImportantDate;
+use App\Models\PageContent;
 use App\Models\ProgramDocument;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
@@ -50,6 +51,8 @@ Route::post('/contact', [ContactController::class, 'store'])
 Route::view('/venue', 'venue')->name('venue');
 Route::get('/program', function () {
     return view('program', [
+        'programContentMode' => PageContent::text('program.content-mode'),
+        'programPdfPath' => PageContent::text('program.pdf-file'),
         'programDocuments' => ProgramDocument::query()
             ->where('is_active', true)
             ->orderBy('sort_order')
@@ -57,6 +60,21 @@ Route::get('/program', function () {
             ->get(),
     ]);
 })->name('program');
+Route::get('/program/viewer.pdf', function () {
+    $filePath = PageContent::text('program.pdf-file');
+
+    abort_unless(filled($filePath) && Storage::disk('public')->exists($filePath), 404);
+
+    return Storage::disk('public')->response(
+        $filePath,
+        'program.pdf',
+        [
+            'Content-Type' => 'application/pdf',
+            'X-Content-Type-Options' => 'nosniff',
+        ],
+        'inline',
+    );
+})->name('program.pdf');
 Route::get('/program/documents/{document}/download', function (ProgramDocument $document) {
     abort_unless($document->is_active, 404);
 

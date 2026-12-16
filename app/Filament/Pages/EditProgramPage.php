@@ -8,12 +8,14 @@ use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\RichEditor;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -48,7 +50,9 @@ class EditProgramPage extends Page
         $this->form->fill([
             'title' => PageContent::text('program.title'),
             'description' => PageContent::text('program.description'),
+            'content_type' => PageContent::text('program.content-mode'),
             'content' => PageContent::text('program.page'),
+            'pdf_file' => PageContent::text('program.pdf-file'),
             'documents' => ProgramDocument::query()
                 ->orderBy('sort_order')
                 ->orderBy('title')
@@ -82,11 +86,41 @@ class EditProgramPage extends Page
                     ])
                     ->columns(2),
                 Section::make('Program content')
-                    ->description('Edit the public Program page with the rich-text editor.')
+                    ->description('Choose between rich-text content and an embedded PDF viewer.')
                     ->schema([
-                        RichEditor::make('content')
+                        Select::make('content_type')
+                            ->label('Content display mode')
+                            ->options([
+                                'rich_text' => 'Rich text',
+                                'pdf' => 'PDF viewer',
+                            ])
                             ->required()
+                            ->default('rich_text')
+                            ->live(),
+                        RichEditor::make('content')
+                            ->label('Rich-text content')
+                            ->visible(fn (Get $get): bool => $get('content_type') === 'rich_text')
+                            ->required(fn (Get $get): bool => $get('content_type') === 'rich_text')
+                            ->dehydrated()
                             ->maxLength(50000)
+                            ->columnSpanFull(),
+                        FileUpload::make('pdf_file')
+                            ->label('Program PDF')
+                            ->disk('public')
+                            ->directory('program-content')
+                            ->visibility('public')
+                            ->acceptedFileTypes(['application/pdf'])
+                            ->maxSize(20480)
+                            ->rules(['extensions:pdf'])
+                            ->getUploadedFileNameForStorageUsing(
+                                fn (UploadedFile $file): string => Str::uuid().'.pdf',
+                            )
+                            ->visible(fn (Get $get): bool => $get('content_type') === 'pdf')
+                            ->required(fn (Get $get): bool => $get('content_type') === 'pdf')
+                            ->dehydrated()
+                            ->downloadable()
+                            ->openable()
+                            ->helperText('Upload a PDF up to 20 MB.')
                             ->columnSpanFull(),
                     ]),
                 Section::make('Program files')
@@ -158,11 +192,16 @@ class EditProgramPage extends Page
         $data = $this->form->getState();
 
         $fields = config('page-content');
+        $oldPdfPath = PageContent::text('program.pdf-file');
+        $data['content'] ??= PageContent::text('program.page');
+        $data['pdf_file'] ??= $data['content_type'] === 'pdf' ? '' : $oldPdfPath;
 
         foreach ([
             'program.title' => 'title',
             'program.description' => 'description',
+            'program.content-mode' => 'content_type',
             'program.page' => 'content',
+            'program.pdf-file' => 'pdf_file',
         ] as $key => $fieldName) {
             PageContent::query()->updateOrCreate(
                 ['key' => $key],
@@ -171,6 +210,11 @@ class EditProgramPage extends Page
                     'content' => $data[$fieldName],
                 ],
             );
+        }
+
+        $newPdfPath = $data['pdf_file'] ?? '';
+        if ($oldPdfPath && $oldPdfPath !== $newPdfPath) {
+            Storage::disk('public')->delete($oldPdfPath);
         }
 
         $documents = $data['documents'] ?? [];

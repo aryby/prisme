@@ -40,6 +40,8 @@ class PageContentResource extends Resource
                 'program.title',
                 'program.description',
                 'program.page',
+                'program.content-mode',
+                'program.pdf-file',
                 'program.intro',
                 'program.schedule',
                 'program.contact',

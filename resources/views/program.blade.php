@@ -9,9 +9,28 @@
         <div class="titleborder">
             <div>Program</div>
         </div>
-        <div class="well">
-            {!! str(\App\Models\PageContent::text('program.page'))->sanitizeHtml() !!}
-        </div>
+        @if ($programContentMode === 'pdf')
+            @if (filled($programPdfPath))
+                <div class="well">
+                    <iframe
+                        src="{{ route('program.pdf') }}"
+                        title="SIPRISME program PDF"
+                        width="100%"
+                        height="900"
+                        style="border: 0;"
+                    ></iframe>
+                    <p><a href="{{ route('program.pdf') }}" target="_blank" rel="noopener">Open the program PDF in a new tab</a></p>
+                </div>
+            @else
+                <div class="well">
+                    <p>The program PDF will be available soon.</p>
+                </div>
+            @endif
+        @else
+            <div class="well">
+                {!! str(\App\Models\PageContent::text('program.page'))->sanitizeHtml() !!}
+            </div>
+        @endif
 
         @if ($programDocuments->isNotEmpty())
             <div class="titleborder">
