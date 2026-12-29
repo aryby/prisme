@@ -23,7 +23,22 @@ use App\Models\ProgramDocument;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
+use App\Http\Controllers\CertificateVerificationController;
 
+Route::get('/certificate/verify', [
+    CertificateVerificationController::class,
+    'index',
+])->name('certificate.verify');
+
+Route::get('/certificate/verify/search', [
+    CertificateVerificationController::class,
+    'search',
+])->name('certificate.verify.search');
+
+Route::get('/certificate/verify/{code}', [
+    CertificateVerificationController::class,
+    'show',
+])->name('certificate.verify.show');
 // Placeholder controllers using single-action closures for simple static pages
 
 // Homepage

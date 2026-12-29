@@ -26,6 +26,7 @@ class Paper extends Model
         'docx_file_path',
         'docx_file_disk',
         'certificate_path',
+        'certificate_code',
         'certificate_sent_at',
         'status',
         'correction_enabled',

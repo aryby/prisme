@@ -9,12 +9,12 @@ use App\Models\PaperCorrection;
 use App\Models\UserEmailMessage;
 use Filament\Actions\Action;
 use Filament\Forms;
+use Filament\Forms\Components\RichEditor;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
-use Filament\Forms\Components\RichEditor;
 
 class EditPaper extends EditRecord
 {
@@ -112,6 +112,17 @@ class EditPaper extends EditRecord
                         ->storeFiles(false)
                         ->helperText('PDF, JPEG, PNG or WebP; up to 5 files, 10 MB each.')
                         ->columnSpanFull(),
+                    Forms\Components\TextInput::make('certificate_code')
+                        ->label('Certificate verification code')
+                        ->placeholder('ABC-DEF-JHK')
+                        ->required()
+                        ->unique(
+                            table: 'papers',
+                            column: 'certificate_code',
+                            ignoreRecord: true,
+                        )
+                        ->maxLength(100)
+                        ->helperText('Enter the code already printed in the certificate QR code.'),
                 ])
                 ->action(function (array $data): void {
                     $certificatePath = $data['certificate'];
@@ -124,6 +135,7 @@ class EditPaper extends EditRecord
 
                     $this->record->update([
                         'certificate_path' => $certificatePath,
+                        'certificate_code' => strtoupper(trim($data['certificate_code'])),
                     ]);
 
                     Mail::to($this->record->author->email)
@@ -140,6 +152,7 @@ class EditPaper extends EditRecord
 
                     Notification::make()
                         ->title('Certificate emailed to '.$this->record->author->email)
+                        ->body('Certificate code: '.$data['certificate_code'])
                         ->success()
                         ->send();
                 })
