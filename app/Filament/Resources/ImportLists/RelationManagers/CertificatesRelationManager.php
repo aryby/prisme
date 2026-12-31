@@ -5,6 +5,7 @@ namespace App\Filament\Resources\ImportLists\RelationManagers;
 use App\Models\Certificate;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
+use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -75,6 +76,7 @@ class CertificatesRelationManager extends RelationManager
                     ->url(fn ($record) => route('certificate.verify', $record->code))
                     ->openUrlInNewTab(),
                 EditAction::make(),
+                DeleteAction::make(),
             ]);
     }
 
