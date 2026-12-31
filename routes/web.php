@@ -23,9 +23,9 @@ use App\Models\ProgramDocument;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
-use App\Http\Controllers\CertificateVerificationController;
+use App\Http\Controllers\CertificateVerificationV1Controller;
 
-Route::get('/certificate/verify', [
+/* Route::get('/certificate/verify', [
     CertificateVerificationController::class,
     'index',
 ])->name('certificate.verify');
@@ -38,7 +38,7 @@ Route::get('/certificate/verify/search', [
 Route::get('/certificate/verify/{code}', [
     CertificateVerificationController::class,
     'show',
-])->name('certificate.verify.show');
+])->name('certificate.verify.show'); */
 // Placeholder controllers using single-action closures for simple static pages
 
 // Homepage
@@ -171,10 +171,14 @@ Route::get('/admin/papers/{paper}/docx', AdminPaperDocxDownloadController::class
     ->name('admin.papers.docx');
 
 // Email verification routes
-Route::get('/email/verify/{id}/{hash}', [VerificationController::class, 'verify'])
+
+Route::get('/certificate/verify/{code?}', CertificateVerificationV1Controller::class)
+    ->middleware('throttle:30,1')
+    ->name('certificate.verify');
+/* Route::get('/email/verify/{id}/{hash}', [VerificationController::class, 'verify'])
     ->middleware(['auth', 'signed'])
     ->name('verification.verify');
 
 Route::post('/email/verification-notification', [VerificationController::class, 'send'])
     ->middleware(['auth', 'throttle:6,1'])
-    ->name('verification.send');
+    ->name('verification.send'); */
